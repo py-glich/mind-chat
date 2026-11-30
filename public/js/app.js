@@ -562,9 +562,9 @@ const app = {
 
     if (isShopify) {
       container.innerHTML = `
-        <div style="background:#09090d; border:1px solid var(--border-color); border-radius:var(--radius-md); padding:1.75rem; margin-bottom:1.5rem;">
+        <div style="background:var(--bg-card); border:1px solid var(--border-color); border-radius:var(--radius-md); padding:1.75rem; margin-bottom:1.5rem;">
           <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:1rem; flex-wrap:wrap; gap:0.5rem;">
-            <div style="font-weight:700; font-size:1.05rem; color:#fff;">🛍️ Shopify theme.liquid Integration</div>
+            <div style="font-weight:700; font-size:1.05rem; color:var(--text-primary);">🛍️ Shopify theme.liquid Integration</div>
             <span class="brand-badge">🟢 Webhooks & Inventory Sync Active</span>
           </div>
 
@@ -574,7 +574,7 @@ const app = {
 
           <!-- Step-by-Step Instructions -->
           <div style="margin-bottom:1.5rem;">
-            <div style="font-weight:700; font-size:0.92rem; color:#fff; margin-bottom:0.75rem;">
+            <div style="font-weight:700; font-size:0.92rem; color:var(--text-primary); margin-bottom:0.75rem;">
               📋 Step-by-Step Plugin Guide for Shopify
             </div>
 
@@ -665,9 +665,9 @@ const app = {
       `;
     } else if (isWp) {
       container.innerHTML = `
-        <div style="background:#09090d; border:1px solid var(--border-color); border-radius:var(--radius-md); padding:1.75rem; margin-bottom:1.5rem;">
+        <div style="background:var(--bg-card); border:1px solid var(--border-color); border-radius:var(--radius-md); padding:1.75rem; margin-bottom:1.5rem;">
           <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:1rem; flex-wrap:wrap; gap:0.5rem;">
-            <div style="font-weight:700; font-size:1.05rem; color:#fff;">🌐 WordPress / WooCommerce Integration</div>
+            <div style="font-weight:700; font-size:1.05rem; color:var(--text-primary);">🌐 WordPress / WooCommerce Integration</div>
             <span class="brand-badge">🟢 WooCommerce Webhook Sync Active</span>
           </div>
 
@@ -778,9 +778,9 @@ add_action('wp_footer', function() {
     } else {
       const dbConfig = bot.db_config || {};
       container.innerHTML = `
-        <div style="background:#09090d; border:1px solid var(--border-color); border-radius:var(--radius-md); padding:1.75rem; margin-bottom:1.5rem;">
+        <div style="background:var(--bg-card); border:1px solid var(--border-color); border-radius:var(--radius-md); padding:1.75rem; margin-bottom:1.5rem;">
           <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:1rem; flex-wrap:wrap; gap:0.5rem;">
-            <div style="font-weight:700; font-size:1.05rem; color:#fff;">💻 Custom Website & Database Access</div>
+            <div style="font-weight:700; font-size:1.05rem; color:var(--text-primary);">💻 Custom Website & Database Access</div>
             <span class="brand-badge">🟢 Direct DB Queries Enabled</span>
           </div>
 
@@ -790,23 +790,23 @@ add_action('wp_footer', function() {
 
           <!-- Database Configuration Cards -->
           <div style="display:grid; grid-template-columns: repeat(3, 1fr); gap:1rem; margin-bottom:1.5rem;">
-            <div style="background:#050508; border:1px solid #1a1a24; border-radius:6px; padding:0.85rem;">
+            <div style="background:var(--bg-surface); border:1px solid var(--border-color); border-radius:6px; padding:0.85rem;">
               <div style="font-size:0.75rem; color:var(--text-muted);">Database Type</div>
-              <div style="font-weight:700; color:#fff; font-size:0.9rem; margin-top:2px;">${this.escapeHtml(dbConfig.db_type || 'Custom PostgreSQL / MySQL')}</div>
+              <div style="font-weight:700; color:var(--text-primary); font-size:0.9rem; margin-top:2px;">${this.escapeHtml(dbConfig.db_type || 'Custom PostgreSQL / MySQL')}</div>
             </div>
-            <div style="background:#050508; border:1px solid #1a1a24; border-radius:6px; padding:0.85rem;">
+            <div style="background:var(--bg-surface); border:1px solid var(--border-color); border-radius:6px; padding:0.85rem;">
               <div style="font-size:0.75rem; color:var(--text-muted);">Database Endpoint</div>
-              <div style="font-weight:700; color:#fff; font-size:0.9rem; margin-top:2px;">${this.escapeHtml(dbConfig.endpoint || serverUrl + '/api/database')}</div>
+              <div style="font-weight:700; color:var(--text-primary); font-size:0.9rem; margin-top:2px;">${this.escapeHtml(dbConfig.endpoint || serverUrl + '/api/database')}</div>
             </div>
-            <div style="background:#050508; border:1px solid #1a1a24; border-radius:6px; padding:0.85rem;">
+            <div style="background:var(--bg-surface); border:1px solid var(--border-color); border-radius:6px; padding:0.85rem;">
               <div style="font-size:0.75rem; color:var(--text-muted);">Access Token</div>
-              <div style="font-weight:700; color:#fff; font-size:0.9rem; margin-top:2px; font-family:var(--font-mono);">${this.escapeHtml(dbConfig.api_key || 'rm_live_key_' + bot.id.substring(0, 8))}</div>
+              <div style="font-weight:700; color:var(--text-primary); font-size:0.9rem; margin-top:2px; font-family:var(--font-mono);">${this.escapeHtml(dbConfig.api_key || 'rm_live_key_' + bot.id.substring(0, 8))}</div>
             </div>
           </div>
 
           <!-- Step-by-Step Instructions -->
           <div style="margin-bottom:1.5rem;">
-            <div style="font-weight:700; font-size:0.92rem; color:#fff; margin-bottom:0.75rem;">
+            <div style="font-weight:700; font-size:0.92rem; color:var(--text-primary); margin-bottom:0.75rem;">
               📋 Step-by-Step Option 1: Universal HTML Script Embed
             </div>
             <div class="instruction-step">
