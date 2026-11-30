@@ -123,6 +123,7 @@ app.post('/api/chat/message', (req, res) => {
       conversationId: conv.id,
       reply: result.reply,
       matchedRule: result.matchedRule,
+      isUnanswered: Boolean(result.isUnanswered),
       dbActionExecuted: result.dbActionExecuted,
       dbQuery: result.dbQuery || null,
       richCard: result.richCard || null,

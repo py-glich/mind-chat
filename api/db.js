@@ -610,13 +610,27 @@ const db = {
   findProduct: (query) => {
     if (!query) return null;
     const data = loadDB();
-    const q = query.toLowerCase();
+    const q = query.toLowerCase().trim();
     
-    return data.products.find(p => 
+    // 1. Direct or substring match
+    const direct = data.products.find(p => 
       p.sku.toLowerCase() === q ||
       p.title.toLowerCase().includes(q) ||
-      p.category.toLowerCase().includes(q)
-    ) || null;
+      p.category.toLowerCase().includes(q) ||
+      q.includes(p.title.toLowerCase())
+    );
+    if (direct) return direct;
+
+    // 2. Token / keyword match
+    const tokens = q.split(/[\s,?]+/).filter(w => w.length > 2 && !['stock', 'have', 'item', 'product', 'with', 'your'].includes(w));
+    if (tokens.length > 0) {
+      return data.products.find(p => {
+        const titleLower = p.title.toLowerCase();
+        const skuLower = p.sku.toLowerCase();
+        return tokens.some(t => skuLower === t || titleLower.includes(t));
+      }) || null;
+    }
+    return null;
   },
 
   getPromotions: () => loadDB().promotions || [],
