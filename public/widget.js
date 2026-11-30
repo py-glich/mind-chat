@@ -384,6 +384,29 @@
       background: #0b0c18;
       border-top: 1px solid rgba(139, 92, 246, 0.15);
     }
+
+    @media (max-width: 480px) {
+      .rm-widget-root {
+        bottom: 12px !important;
+        right: 12px !important;
+      }
+      .rm-launcher {
+        width: 50px !important;
+        height: 50px !important;
+      }
+      .rm-chat-box {
+        position: fixed !important;
+        top: 12px !important;
+        bottom: 74px !important;
+        left: 12px !important;
+        right: 12px !important;
+        width: auto !important;
+        height: auto !important;
+        max-width: none !important;
+        max-height: none !important;
+        border-radius: 16px !important;
+      }
+    }
   `;
   document.head.appendChild(style);
 
