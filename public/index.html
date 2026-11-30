@@ -1054,8 +1054,8 @@
         </div>
 
         <!-- Built-in Database Knowledge -->
-        <div style="background:#09090e; border:1px solid #1e1e2c; border-radius:var(--radius-sm); padding:1rem; margin-bottom:1.5rem;">
-          <div style="font-size:0.8rem; font-weight:700; color:#fff; margin-bottom:0.6rem;">
+        <div style="background:var(--bg-card); border:1px solid var(--border-color); border-radius:var(--radius-sm); padding:1rem; margin-bottom:1.5rem;">
+          <div style="font-size:0.8rem; font-weight:700; color:var(--text-primary); margin-bottom:0.6rem;">
             ⚡ Basic Website Questions Answered Directly Using Database:
           </div>
           <div style="display:grid; grid-template-columns: 1fr 1fr; gap:0.6rem; font-size:0.75rem; color:var(--text-secondary);">
@@ -1082,7 +1082,7 @@
 
       <!-- STEP 3: Extra Questions & Unknown Question Fallback -->
       <div class="wizard-step" id="star-step-3">
-        <div style="font-weight:700; font-size:1.15rem; color:#fff; margin-bottom:0.35rem;">
+        <div style="font-weight:700; font-size:1.15rem; color:var(--text-primary); margin-bottom:0.35rem;">
           Step 3: Extra Questions & Unknown Response
         </div>
         <div style="font-size:0.85rem; color:var(--text-secondary); margin-bottom:1.25rem;">
@@ -1104,7 +1104,7 @@
           <textarea id="wizard-bot-fallback" class="auth-input" rows="2">I'm sorry, I don't have an exact answer for that yet. Would you like me to look up an order in our store database or connect you to our support specialist?</textarea>
         </div>
 
-        <div style="background:#09090d; border:1px solid #1f1f2e; border-radius:var(--radius-sm); padding:0.85rem; font-size:0.78rem; color:var(--text-secondary); margin-bottom:1.5rem;">
+        <div style="background:var(--bg-card); border:1px solid var(--border-color); border-radius:var(--radius-sm); padding:0.85rem; font-size:0.78rem; color:var(--text-secondary); margin-bottom:1.5rem;">
           💡 <strong>Automatic Logging:</strong> Every time this fallback triggers, the customer's question is logged in your <strong>Unanswered Questions Log</strong> so you can add an answer with 1 click.
         </div>
 
@@ -1116,7 +1116,7 @@
 
       <!-- STEP 4: Which Platform to Integrate (Where to Plug the Bot In) -->
       <div class="wizard-step" id="star-step-4">
-        <div style="font-weight:700; font-size:1.15rem; color:#fff; margin-bottom:0.35rem;">
+        <div style="font-weight:700; font-size:1.15rem; color:var(--text-primary); margin-bottom:0.35rem;">
           Step 4: Which Platform Do You Want to Integrate?
         </div>
         <div style="font-size:0.85rem; color:var(--text-secondary); margin-bottom:1.25rem;">
@@ -1133,7 +1133,7 @@
           <div class="store-option-card" onclick="app.selectWizardPlatform('WordPress', this)">
             <div class="store-option-icon">🌐</div>
             <div style="font-weight:700; font-size:1.05rem;">WordPress / WooCommerce</div>
-            <div style="font-size:0.75rem; color:var(--text-muted); margin-top:6px;">Plug into child theme <code>functions.php</code> or header/footer</div>
+            <div style="font-size:0.75rem; color:var(--text-muted); margin-top:6px;">Install 1-click official plugin (.zip) or functions.php snippet</div>
           </div>
 
           <div class="store-option-card" onclick="app.selectWizardPlatform('Custom Web & API', this)">
@@ -1153,7 +1153,7 @@
       <div class="wizard-step" id="star-step-5">
         <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:1rem;">
           <div>
-            <div style="font-weight:700; font-size:1.15rem; color:#fff;" id="wizard-instructions-title">
+            <div style="font-weight:700; font-size:1.15rem; color:var(--text-primary);" id="wizard-instructions-title">
               Step 5: Step-by-Step Integration & Database Access
             </div>
             <div style="font-size:0.82rem; color:var(--text-secondary);" id="wizard-instructions-sub">
@@ -1204,44 +1204,76 @@
 
         <!-- 5B: WORDPRESS / WOOCOMMERCE INSTRUCTIONS -->
         <div id="wizard-panel-wordpress" class="wizard-platform-panel" style="display:none;">
-          <div class="instruction-step">
-            <div class="step-num-badge">1</div>
-            <div class="step-content">Log in to your <strong>WordPress WP-Admin</strong> dashboard.</div>
-          </div>
-          <div class="instruction-step">
-            <div class="step-num-badge">2</div>
-            <div class="step-content">Go to <strong>Appearance → Theme File Editor</strong> (or use the free <em>WPCode</em> plugin).</div>
-          </div>
-          <div class="instruction-step">
-            <div class="step-num-badge">3</div>
-            <div class="step-content">Open your theme's <code>functions.php</code> file and paste this snippet at the bottom:</div>
-          </div>
+          <!-- Official Plugin Card -->
+          <div class="wp-plugin-card">
+            <div class="wp-plugin-card-header">
+              <div style="display:flex; align-items:center; gap:14px;">
+                <div class="wp-plugin-icon">🔌</div>
+                <div>
+                  <div style="font-weight:800; font-size:1.05rem; color:var(--text-primary);">MindChat Official WordPress & WooCommerce Plugin</div>
+                  <div style="font-size:0.78rem; color:var(--text-secondary); margin-top:2px;">Version 1.2.0 • 1-Click ZIP Installation • Auto Chat & Order Tracking</div>
+                </div>
+              </div>
+              <a href="/downloads/mindchat-wordpress.zip" download="mindchat-wordpress.zip" class="btn-pill btn-pill-primary" style="white-space:nowrap; text-decoration:none;">
+                ⬇️ Download Plugin (.zip)
+              </a>
+            </div>
 
-          <div class="code-header-bar">
-            <span>functions.php</span>
-            <button class="btn-copy-mini" onclick="app.copyCode('wizard-code-wp')">Copy PHP Snippet</button>
-          </div>
-          <div class="code-box" id="wizard-code-wp" style="margin-top:0; border-top-left-radius:0; border-top-right-radius:0;">// RuleMind Bot Integration for WordPress / WooCommerce
-add_action('wp_footer', function() {
-  ?&gt;
-  &lt;script src="http://localhost:3000/widget.js" 
-          data-server="http://localhost:3000" 
-          data-source="WordPress / WooCommerce"&gt;&lt;/script&gt;
-  &lt;?php
-});</div>
+            <div style="font-size:0.85rem; font-weight:700; color:var(--text-primary); margin-bottom:0.85rem;">
+              Step-by-step setup in your WordPress Admin:
+            </div>
 
-          <div class="instruction-step" style="margin-top:1rem;">
-            <div class="step-num-badge">4</div>
-            <div class="step-content">
-              <strong>WooCommerce Database Sync:</strong> Sync WooCommerce orders and products by setting your webhook URL in <strong>WooCommerce → Settings → Advanced → Webhooks</strong> to <code id="wizard-webhook-wp">https://mind-chat-323j.vercel.app/api/integrations/woocommerce/webhook</code>.
+            <div class="instruction-step">
+              <div class="step-num-badge">1</div>
+              <div class="step-content">Click the <strong>Download Plugin (.zip)</strong> button above to save <code>mindchat-wordpress.zip</code>.</div>
+            </div>
+            <div class="instruction-step">
+              <div class="step-num-badge">2</div>
+              <div class="step-content">In your WordPress WP-Admin, navigate to <strong>Plugins → Add New → Upload Plugin</strong>. Choose the zip file, click <strong>Install Now</strong>, and then click <strong>Activate Plugin</strong>.</div>
+            </div>
+            <div class="instruction-step">
+              <div class="step-num-badge">3</div>
+              <div class="step-content">
+                Go to <strong>Settings → MindChat Bot</strong>. Enter your Bot ID: <span class="wp-copy-code" id="wizard-wp-bot-id-display">bot-default</span> and Server URL: <span class="wp-copy-code" id="wizard-wp-server-display">https://mind-chat-323j.vercel.app</span>, then click <strong>Save Changes</strong>.
+              </div>
+            </div>
+            <div class="instruction-step">
+              <div class="step-num-badge">4</div>
+              <div class="step-content">
+                <strong>Done! 🎉</strong> Your bot is immediately active across your entire WordPress site and answers all questions with zero hallucinations!
+              </div>
             </div>
           </div>
+
+          <!-- Alternative: Manual PHP Functions Method -->
+          <details style="background:var(--bg-surface); border:1px solid var(--border-color); border-radius:var(--radius-md); padding:1rem; cursor:pointer;">
+            <summary style="font-weight:700; font-size:0.85rem; color:var(--text-secondary);">
+              ▸ Or integrate manually via theme functions.php (For Advanced Developers)
+            </summary>
+            <div style="margin-top:1rem;">
+              <p style="font-size:0.82rem; color:var(--text-secondary); margin-bottom:0.75rem;">
+                Alternatively, paste this PHP snippet into your child theme's <code>functions.php</code> file:
+              </p>
+              <div class="code-header-bar">
+                <span>functions.php</span>
+                <button class="btn-copy-mini" onclick="app.copyCode('wizard-code-wp')">Copy PHP Snippet</button>
+              </div>
+              <div class="code-box" id="wizard-code-wp" style="margin-top:0; border-top-left-radius:0; border-top-right-radius:0;">// MindChat Bot Integration for WordPress / WooCommerce
+add_action('wp_footer', function() {
+  ?&gt;
+  &lt;script src="https://mind-chat-323j.vercel.app/widget.js" 
+          data-server="https://mind-chat-323j.vercel.app" 
+          data-source="WordPress / WooCommerce" async&gt;&lt;/script&gt;
+  &lt;?php
+});</div>
+            </div>
+          </details>
         </div>
 
         <!-- 5C: CUSTOM WEBSITE: DATABASE ACCESS & REST API -->
         <div id="wizard-panel-custom" class="wizard-platform-panel" style="display:none;">
-          <div style="background:#0b0b10; border:1px solid #252538; border-radius:var(--radius-sm); padding:1rem; margin-bottom:1.25rem;">
-            <div style="font-weight:700; font-size:0.92rem; color:#fff; margin-bottom:0.75rem;">
+          <div style="background:var(--bg-card); border:1px solid var(--border-color); border-radius:var(--radius-sm); padding:1rem; margin-bottom:1.25rem;">
+            <div style="font-weight:700; font-size:0.92rem; color:var(--text-primary); margin-bottom:0.75rem;">
               🔑 Database Access Configuration
             </div>
             <div style="display:grid; grid-template-columns: 1fr 1fr; gap:0.75rem; margin-bottom:0.75rem;">
@@ -1256,7 +1288,7 @@ add_action('wp_footer', function() {
               </div>
               <div>
                 <label class="auth-label">Database Endpoint / Host</label>
-                <input type="text" id="wizard-db-endpoint" class="auth-input" value="http://localhost:3000/api/database" placeholder="https://db.yourstore.com">
+                <input type="text" id="wizard-db-endpoint" class="auth-input" value="https://mind-chat-323j.vercel.app/api/database" placeholder="https://db.yourstore.com">
               </div>
             </div>
             <div>
@@ -1265,19 +1297,19 @@ add_action('wp_footer', function() {
             </div>
           </div>
 
-          <div style="font-weight:700; font-size:0.9rem; color:#fff; margin-bottom:0.4rem;">
+          <div style="font-weight:700; font-size:0.9rem; color:var(--text-primary); margin-bottom:0.4rem;">
             Step-by-Step Option 1: Universal HTML Script Embed
           </div>
           <div class="code-header-bar">
             <span>HTML Embed Tag</span>
             <button class="btn-copy-mini" onclick="app.copyCode('wizard-code-custom')">Copy Script</button>
           </div>
-          <div class="code-box" id="wizard-code-custom" style="margin-top:0; border-top-left-radius:0; border-top-right-radius:0;">&lt;script src="http://localhost:3000/widget.js" 
-        data-server="http://localhost:3000" 
-        data-theme="black" 
+          <div class="code-box" id="wizard-code-custom" style="margin-top:0; border-top-left-radius:0; border-top-right-radius:0;">&lt;script src="https://mind-chat-323j.vercel.app/widget.js" 
+        data-server="https://mind-chat-323j.vercel.app" 
+        data-theme="white" 
         async&gt;&lt;/script&gt;</div>
 
-          <div style="font-weight:700; font-size:0.9rem; color:#fff; margin:1.25rem 0 0.4rem;">
+          <div style="font-weight:700; font-size:0.9rem; color:var(--text-primary); margin:1.25rem 0 0.4rem;">
             Step-by-Step Option 2: REST API with Database Query Execution
           </div>
           <div class="api-snippet-tabs">
@@ -1290,7 +1322,7 @@ add_action('wp_footer', function() {
             <span id="wizard-api-filename">cURL Terminal</span>
             <button class="btn-copy-mini" onclick="app.copyWizardApiCode()">Copy API Code</button>
           </div>
-          <div class="code-box" id="wizard-api-code" style="margin-top:0; border-top-left-radius:0; border-top-right-radius:0; font-size:0.75rem;">curl -X POST http://localhost:3000/api/chat/message \
+          <div class="code-box" id="wizard-api-code" style="margin-top:0; border-top-left-radius:0; border-top-right-radius:0; font-size:0.75rem;">curl -X POST https://mind-chat-323j.vercel.app/api/chat/message \
   -H "Content-Type: application/json" \
   -d '{
     "message": "Where is order #1042?",

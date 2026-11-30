@@ -675,55 +675,63 @@ const app = {
             Your bot is connected to WooCommerce. It executes direct SQL/REST lookups against orders, stock levels, and promotional discount codes with <strong>0% AI hallucinations</strong>.
           </p>
 
-          <!-- Step-by-Step Instructions -->
-          <div style="margin-bottom:1.5rem;">
-            <div style="font-weight:700; font-size:0.92rem; color:#fff; margin-bottom:0.75rem;">
-              📋 Step-by-Step Plugin Guide for WordPress
+          <!-- 1-Click Official Plugin Download Card -->
+          <div class="wp-plugin-card">
+            <div class="wp-plugin-card-header">
+              <div style="display:flex; align-items:center; gap:14px;">
+                <div class="wp-plugin-icon">🔌</div>
+                <div>
+                  <div style="font-weight:800; font-size:1.1rem; color:var(--text-primary);">MindChat WordPress & WooCommerce Plugin</div>
+                  <div style="font-size:0.8rem; color:var(--text-secondary); margin-top:2px;">Pre-configured for "${this.escapeHtml(bot.name)}" (ID: <code>${bot.id}</code>) • Zero Coding Needed</div>
+                </div>
+              </div>
+              <a href="/downloads/mindchat-wordpress.zip" download="mindchat-wordpress.zip" class="btn-pill btn-pill-primary" style="white-space:nowrap; text-decoration:none;">
+                ⬇️ Download Plugin (.zip)
+              </a>
             </div>
 
+            <div style="font-size:0.88rem; font-weight:700; color:var(--text-primary); margin-bottom:0.85rem;">
+              Quick 3-Step Setup in WordPress:
+            </div>
             <div class="instruction-step">
               <div class="step-num-badge">1</div>
-              <div class="step-content">
-                Log in to your <strong>WordPress WP-Admin</strong> dashboard.
-              </div>
+              <div class="step-content">Click <strong>Download Plugin (.zip)</strong> above to save <code>mindchat-wordpress.zip</code>.</div>
             </div>
-
             <div class="instruction-step">
               <div class="step-num-badge">2</div>
-              <div class="step-content">
-                Go to <strong>Appearance → Theme File Editor</strong> (or use the free <em>WPCode</em> plugin).
-              </div>
+              <div class="step-content">In your WordPress Admin, go to <strong>Plugins → Add New → Upload Plugin</strong>, select the zip file, and click <strong>Activate</strong>.</div>
             </div>
-
             <div class="instruction-step">
               <div class="step-num-badge">3</div>
-              <div class="step-content">
-                Open your theme's <code>functions.php</code> file.
-              </div>
-            </div>
-
-            <div class="instruction-step">
-              <div class="step-num-badge">4</div>
-              <div class="step-content">
-                Paste the PHP code snippet below at the bottom of <code>functions.php</code>:
-              </div>
+              <div class="step-content">Go to <strong>Settings → MindChat Bot</strong>. Enter Bot ID: <span class="wp-copy-code">${bot.id}</span> and Server URL: <span class="wp-copy-code">${serverUrl}</span>. Save changes and your bot is instantly live!</div>
             </div>
           </div>
 
-          <!-- Code Snippet -->
-          <div class="code-header-bar">
-            <span>functions.php snippet</span>
-            <button class="btn-copy-mini" onclick="app.copyCode('detail-wp-code')">Copy PHP Snippet</button>
-          </div>
-          <div class="code-box" id="detail-wp-code" style="margin-top:0;">// RuleMind Bot Integration for ${this.escapeHtml(bot.name)}
+          <!-- Alternative: Manual PHP Functions Method -->
+          <details style="background:var(--bg-card); border:1px solid var(--border-color); border-radius:var(--radius-md); padding:1.25rem; margin-bottom:1.5rem; cursor:pointer;">
+            <summary style="font-weight:700; font-size:0.88rem; color:var(--text-secondary);">
+              ▸ Or integrate manually via theme functions.php (For Developers)
+            </summary>
+            <div style="margin-top:1rem;">
+              <div class="instruction-step">
+                <div class="step-num-badge">1</div>
+                <div class="step-content">Open your theme's <code>functions.php</code> file and paste the snippet below:</div>
+              </div>
+              <div class="code-header-bar">
+                <span>functions.php snippet</span>
+                <button class="btn-copy-mini" onclick="app.copyCode('detail-wp-code')">Copy PHP Snippet</button>
+              </div>
+              <div class="code-box" id="detail-wp-code" style="margin-top:0;">// MindChat Bot Integration for ${this.escapeHtml(bot.name)}
 add_action('wp_footer', function() {
   ?&gt;
   &lt;script src="${serverUrl}/widget.js" 
           data-server="${serverUrl}" 
           data-bot-id="${bot.id}"
-          data-source="WordPress / WooCommerce"&gt;&lt;/script&gt;
+          data-source="WordPress / WooCommerce" async&gt;&lt;/script&gt;
   &lt;?php
 });</div>
+            </div>
+          </details>
 
           <!-- Step 5 & 6 -->
           <div style="margin-top:1.25rem;">
@@ -1560,24 +1568,24 @@ print("SQL Ran:", data['dbQuery'])`;
     });
 
     const particles = [];
-    const count = Math.min(Math.floor((width * height) / 18000), 75);
+    const count = Math.min(Math.floor((width * height) / 22000), 55);
     const colors = [
-      'rgba(129, 140, 248, ', // indigo
-      'rgba(192, 132, 252, ', // violet
-      'rgba(56, 189, 248, ',  // starlight cyan
-      'rgba(255, 255, 255, '  // pure star
+      'rgba(0, 33, 255, ',    // Finch royal cobalt
+      'rgba(99, 102, 241, ',  // soft indigo
+      'rgba(14, 165, 233, ',  // sky cyan
+      'rgba(124, 58, 237, '   // deep violet
     ];
 
     for (let i = 0; i < count; i++) {
       particles.push({
         x: Math.random() * width,
         y: Math.random() * height,
-        r: Math.random() * 1.6 + 0.6,
-        vx: (Math.random() - 0.5) * 0.25,
-        vy: (Math.random() - 0.5) * 0.25,
+        r: Math.random() * 1.5 + 0.6,
+        vx: (Math.random() - 0.5) * 0.2,
+        vy: (Math.random() - 0.5) * 0.2,
         color: colors[Math.floor(Math.random() * colors.length)],
-        alpha: Math.random() * 0.6 + 0.2,
-        dAlpha: (Math.random() * 0.01 + 0.005) * (Math.random() < 0.5 ? 1 : -1)
+        alpha: Math.random() * 0.25 + 0.08,
+        dAlpha: (Math.random() * 0.005 + 0.002) * (Math.random() < 0.5 ? 1 : -1)
       });
     }
 
@@ -1593,8 +1601,8 @@ print("SQL Ran:", data['dbQuery'])`;
           const dy = p1.y - p2.y;
           const dist = Math.sqrt(dx * dx + dy * dy);
           if (dist < 85) {
-            const lineAlpha = (1 - dist / 85) * 0.12;
-            ctx.strokeStyle = `rgba(129, 140, 248, ${lineAlpha})`;
+            const lineAlpha = (1 - dist / 85) * 0.08;
+            ctx.strokeStyle = `rgba(0, 33, 255, ${lineAlpha})`;
             ctx.lineWidth = 0.5;
             ctx.beginPath();
             ctx.moveTo(p1.x, p1.y);

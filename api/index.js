@@ -38,6 +38,12 @@ app.get('/api/health', (req, res) => {
   res.json({ success: true, status: 'ok', service: 'RuleMind Engine API', timestamp: new Date().toISOString() });
 });
 
+// Download endpoint for official WordPress plugin
+app.get('/api/plugin/download', (req, res) => {
+  const filePath = path.join(__dirname, '..', 'public', 'downloads', 'mindchat-wordpress.zip');
+  res.download(filePath, 'mindchat-wordpress.zip');
+});
+
 // -------------------------------------------------------------
 // CHAT API
 // -------------------------------------------------------------
