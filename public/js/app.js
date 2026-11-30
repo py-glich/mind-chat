@@ -225,7 +225,7 @@ const app = {
       grid.innerHTML = `
         <div class="bot-empty-state">
           <div style="font-size:3.5rem; margin-bottom:1rem;">🤖</div>
-          <h2 style="font-size:1.8rem; font-weight:800; color:#fff; margin-bottom:0.75rem;">No Bots Created Yet</h2>
+          <h2 style="font-size:1.8rem; font-weight:800; color:var(--text-primary); margin-bottom:0.75rem;">No Bots Created Yet</h2>
           <p style="color:var(--text-secondary); max-width:480px; margin:0 auto 2rem; font-size:0.95rem; line-height:1.6;">
             Create your first zero-AI deterministic bot. It connects directly to Shopify, WooCommerce, or your custom store database.
           </p>
@@ -370,9 +370,9 @@ const app = {
     const list = bot.unanswered_questions || [];
     if (list.length === 0) {
       container.innerHTML = `
-        <div style="background:#09090d; border:1px dashed #232332; border-radius:var(--radius-md); padding:3.5rem 2rem; text-align:center;">
+        <div style="background:var(--bg-card); border:1px dashed var(--border-color); border-radius:var(--radius-md); padding:3.5rem 2rem; text-align:center;">
           <div style="font-size:2.2rem; margin-bottom:0.75rem;">🎉</div>
-          <div style="font-weight:700; color:#fff; font-size:1.1rem; margin-bottom:0.25rem;">No Unanswered Questions!</div>
+          <div style="font-weight:700; color:var(--text-primary); font-size:1.1rem; margin-bottom:0.25rem;">No Unanswered Questions!</div>
           <div style="font-size:0.85rem; color:var(--text-muted); max-width:400px; margin:0 auto;">
             Your bot is answering every shopper query with precision rules and database records. When a customer asks a question without an answer, it will appear here.
           </div>
@@ -389,13 +389,13 @@ const app = {
         <div class="unanswered-item-card ${isResolved ? 'resolved' : ''}">
           <div class="unanswered-header">
             <div style="display:flex; align-items:center; gap:0.6rem;">
-              <span style="font-size:0.82rem; font-weight:600; color:#fff;">👤 ${this.escapeHtml(q.customer || 'Guest Shopper')}</span>
+              <span style="font-size:0.82rem; font-weight:600; color:var(--text-primary);">👤 ${this.escapeHtml(q.customer || 'Guest Shopper')}</span>
               <span style="font-size:0.75rem; color:var(--text-muted);">• ${timeStr}</span>
             </div>
             <div>
               ${isResolved 
-                ? '<span class="brand-badge" style="color:var(--accent-green); background:#062615;">✓ Answer Added to Bot</span>' 
-                : '<span class="brand-badge" style="color:#fb7185; background:#2c0c14; border-color:#5c1824;">● Awaiting Answer</span>'}
+                ? '<span class="brand-badge" style="color:#059669; background:#ecfdf5; border-color:#a7f3d0;">✓ Answer Added to Bot</span>' 
+                : '<span class="brand-badge" style="color:#e11d48; background:#fff1f2; border-color:#fecdd3;">● Awaiting Answer</span>'}
             </div>
           </div>
 
@@ -453,9 +453,9 @@ const app = {
     const list = bot.custom_qa || [];
     if (list.length === 0) {
       container.innerHTML = `
-        <div style="background:#09090d; border:1px dashed #232332; border-radius:var(--radius-md); padding:3.5rem 2rem; text-align:center;">
+        <div style="background:var(--bg-card); border:1px dashed var(--border-color); border-radius:var(--radius-md); padding:3.5rem 2rem; text-align:center;">
           <div style="font-size:2.2rem; margin-bottom:0.75rem;">💬</div>
-          <div style="font-weight:700; color:#fff; font-size:1.1rem; margin-bottom:0.25rem;">No Custom Q&A Pairs Added Yet</div>
+          <div style="font-weight:700; color:var(--text-primary); font-size:1.1rem; margin-bottom:0.25rem;">No Custom Q&A Pairs Added Yet</div>
           <div style="font-size:0.85rem; color:var(--text-muted); max-width:400px; margin:0 auto 1.5rem;">
             Add store-specific answers to FAQs (e.g. shipping zones, warranty, materials) so your bot can answer instantly.
           </div>
@@ -556,18 +556,18 @@ const app = {
       return `
         <tr>
           <td>
-            <div style="font-weight:700; color:#fff;">${this.escapeHtml(r.product_title || r.sku)}</div>
+            <div style="font-weight:700; color:var(--text-primary);">${this.escapeHtml(r.product_title || r.sku)}</div>
             <div style="font-size:0.75rem; color:var(--text-muted); font-family:var(--font-mono);">SKU: ${this.escapeHtml(r.sku)}</div>
           </td>
           <td>${this.escapeHtml(r.customer_email || 'guest@store.com')}</td>
           <td>
-            <span class="brand-badge" style="background:#1d1836; color:#c084fc; border-color:#3b2d6b;">
+            <span class="brand-badge" style="background:#f3e8ff; color:#7e22ce; border-color:#e9d5ff;">
               🔥 ${r.count || 1} Shoppers
             </span>
           </td>
           <td style="font-size:0.8rem; color:var(--text-secondary);">${timeStr}</td>
           <td>
-            <span class="brand-badge" style="background:#2e1017; color:#fb7185; border-color:#5c1c28;">
+            <span class="brand-badge" style="background:#fff1f2; color:#e11d48; border-color:#fecdd3;">
               Out of Stock
             </span>
           </td>
@@ -657,7 +657,7 @@ const app = {
               <div class="step-num-badge">5</div>
               <div class="step-content">
                 <strong>Real-Time Order & Inventory Sync:</strong> In Shopify Admin, navigate to <strong>Settings → Notifications → Webhooks</strong>. Click <strong>Create webhook</strong>, select Event: <code>orders/create</code>, and paste your webhook endpoint URL:
-                <div style="margin-top:0.35rem; font-family:var(--font-mono); font-size:0.75rem; color:#93c5fd; background:#06060a; padding:0.4rem 0.75rem; border-radius:4px; border:1px solid #1c1c28;">
+                <div style="margin-top:0.35rem; font-family:var(--font-mono); font-size:0.75rem; color:var(--finch-blue); background:var(--bg-ice); padding:0.4rem 0.75rem; border-radius:4px; border:1px solid rgba(0,33,255,0.15);">
                   ${serverUrl}/api/integrations/shopify/webhook
                 </div>
               </div>
@@ -672,22 +672,22 @@ const app = {
           </div>
 
           <!-- Connection Keys & Direct DB Explanation -->
-          <div style="background:#050508; border:1px solid #1a1a24; border-radius:8px; padding:1.25rem; margin-top:1.5rem;">
-            <div style="font-weight:700; font-size:0.88rem; color:#fff; margin-bottom:0.75rem;">
+          <div style="background:var(--bg-surface); border:1px solid var(--border-color); border-radius:8px; padding:1.25rem; margin-top:1.5rem;">
+            <div style="font-weight:700; font-size:0.88rem; color:var(--text-primary); margin-bottom:0.75rem;">
               🔑 Connection Keys & Database Direct Query Routing
             </div>
             <div style="display:grid; grid-template-columns: repeat(3, 1fr); gap:1rem; font-size:0.8rem;">
               <div>
                 <span style="color:var(--text-muted); display:block;">Bot ID:</span>
-                <code style="color:#a7f3d0;">${bot.id}</code>
+                <code style="color:var(--finch-blue);">${bot.id}</code>
               </div>
               <div>
                 <span style="color:var(--text-muted); display:block;">Orders Database Table:</span>
-                <span style="color:#ffffff;">Live Shopify Orders Sync</span>
+                <span style="color:var(--text-primary); font-weight:600;">Live Shopify Orders Sync</span>
               </div>
               <div>
                 <span style="color:var(--text-muted); display:block;">Inventory Query Method:</span>
-                <span style="color:#ffffff;">Sub-50ms Exact Match</span>
+                <span style="color:var(--text-primary); font-weight:600;">Sub-50ms Exact Match</span>
               </div>
             </div>
           </div>
@@ -769,7 +769,7 @@ add_action('wp_footer', function() {
               <div class="step-num-badge">5</div>
               <div class="step-content">
                 <strong>WooCommerce Database Webhook Sync:</strong> In WP-Admin, navigate to <strong>WooCommerce → Settings → Advanced → Webhooks</strong>. Click <strong>Add webhook</strong>, set Status: <code>Active</code>, Topic: <code>Order created</code>, and Delivery URL:
-                <div style="margin-top:0.35rem; font-family:var(--font-mono); font-size:0.75rem; color:#93c5fd; background:#06060a; padding:0.4rem 0.75rem; border-radius:4px; border:1px solid #1c1c28;">
+                <div style="margin-top:0.35rem; font-family:var(--font-mono); font-size:0.75rem; color:var(--finch-blue); background:var(--bg-ice); padding:0.4rem 0.75rem; border-radius:4px; border:1px solid rgba(0,33,255,0.15);">
                   ${serverUrl}/api/integrations/woocommerce/webhook
                 </div>
               </div>
@@ -784,22 +784,22 @@ add_action('wp_footer', function() {
           </div>
 
           <!-- Connection Keys -->
-          <div style="background:#050508; border:1px solid #1a1a24; border-radius:8px; padding:1.25rem; margin-top:1.5rem;">
-            <div style="font-weight:700; font-size:0.88rem; color:#fff; margin-bottom:0.75rem;">
+          <div style="background:var(--bg-surface); border:1px solid var(--border-color); border-radius:8px; padding:1.25rem; margin-top:1.5rem;">
+            <div style="font-weight:700; font-size:0.88rem; color:var(--text-primary); margin-bottom:0.75rem;">
               🔑 Connection Keys & Database Sync Details
             </div>
             <div style="display:grid; grid-template-columns: repeat(3, 1fr); gap:1rem; font-size:0.8rem;">
               <div>
                 <span style="color:var(--text-muted); display:block;">Bot ID:</span>
-                <code style="color:#a7f3d0;">${bot.id}</code>
+                <code style="color:var(--finch-blue);">${bot.id}</code>
               </div>
               <div>
                 <span style="color:var(--text-muted); display:block;">WooCommerce Orders:</span>
-                <span style="color:#ffffff;">Direct Webhook & DB Hook</span>
+                <span style="color:var(--text-primary); font-weight:600;">Direct Webhook & DB Hook</span>
               </div>
               <div>
                 <span style="color:var(--text-muted); display:block;">Product Catalog:</span>
-                <span style="color:#ffffff;">Real-time Stock Querying</span>
+                <span style="color:var(--text-primary); font-weight:600;">Real-time Stock Querying</span>
               </div>
             </div>
           </div>
@@ -858,7 +858,7 @@ add_action('wp_footer', function() {
   async&gt;&lt;/script&gt;</div>
 
           <div style="margin:2rem 0 0.75rem;">
-            <div style="font-weight:700; font-size:0.92rem; color:#fff; margin-bottom:0.75rem;">
+            <div style="font-weight:700; font-size:0.92rem; color:var(--text-primary); margin-bottom:0.75rem;">
               📋 Step-by-Step Option 2: Direct REST API Access
             </div>
             <div class="instruction-step">
@@ -1102,6 +1102,11 @@ add_action('wp_footer', function() {
     const whWp = document.getElementById('wizard-webhook-wp');
     if (whWp) whWp.textContent = `${origin}/api/integrations/woocommerce/webhook`;
 
+    const wpBotId = document.getElementById('wizard-wp-bot-id-display');
+    if (wpBotId) wpBotId.textContent = (this.wizardData && this.wizardData.botName ? 'bot-' + this.wizardData.botName.toLowerCase().replace(/[^a-z0-9]/g, '').substring(0, 8) : 'bot-live');
+    const wpServer = document.getElementById('wizard-wp-server-display');
+    if (wpServer) wpServer.textContent = origin;
+
     const titleEl = document.getElementById('wizard-instructions-title');
     const subEl = document.getElementById('wizard-instructions-sub');
     if (isShopify) {
@@ -1109,7 +1114,7 @@ add_action('wp_footer', function() {
       if (subEl) subEl.textContent = 'Step-by-step instructions to embed your bot in theme.liquid and sync orders & inventory:';
     } else if (isWp) {
       if (titleEl) titleEl.textContent = 'How to Plug Your Bot into WordPress / WooCommerce';
-      if (subEl) subEl.textContent = 'Step-by-step instructions to add your bot to functions.php and sync WooCommerce:';
+      if (subEl) subEl.textContent = 'Step-by-step instructions to install 1-click WordPress plugin or add snippet to functions.php:';
     } else {
       if (titleEl) titleEl.textContent = 'How to Plug Into Custom Website & Database REST API';
       if (subEl) subEl.textContent = 'Database credentials form, HTML embed tag, and full REST API access:';
@@ -1238,16 +1243,17 @@ add_action('wp_footer', function() {
 
     const filenameEl = document.getElementById('api-snippet-filename');
     const codeEl = document.getElementById('code-api-snippet');
+    const origin = window.location.origin;
 
     if (lang === 'curl') {
       if (filenameEl) filenameEl.textContent = 'Terminal (cURL)';
-      if (codeEl) codeEl.textContent = `curl -X POST http://localhost:3000/api/chat/message \\
+      if (codeEl) codeEl.textContent = `curl -X POST ${origin}/api/chat/message \\
   -H "Content-Type: application/json" \\
   -d '{"message":"Where is order #1042?","source":"Custom App"}'`;
     } else if (lang === 'js') {
       if (filenameEl) filenameEl.textContent = 'JavaScript (Fetch API)';
       if (codeEl) codeEl.textContent = `// Query RuleMind Bot & Store Database
-const res = await fetch('http://localhost:3000/api/chat/message', {
+const res = await fetch('${origin}/api/chat/message', {
   method: 'POST',
   headers: { 'Content-Type': 'application/json' },
   body: JSON.stringify({
@@ -1264,7 +1270,7 @@ console.log('Order Data:', data.richCard);`;
       if (codeEl) codeEl.textContent = `# Query RuleMind Bot & Store Database
 import requests
 
-response = requests.post('http://localhost:3000/api/chat/message', json={
+response = requests.post('${origin}/api/chat/message', json={
     'message': 'Where is order #1042?',
     'customer': {'name': 'Customer', 'email': 'shopper@store.com'}
 })
@@ -1345,19 +1351,19 @@ print("SQL Ran:", data['dbQuery'])`;
       titleEl.textContent = 'The whole business, at a single glance';
       descEl.textContent = 'Real-time order statuses, database inquiries, and conversion attribution.';
       gridEl.innerHTML = `
-        <div style="background:#13131c; border:1px solid var(--border-color); border-radius:10px; padding:1.25rem;">
+        <div style="background:var(--bg-card); border:1px solid var(--border-color); border-radius:10px; padding:1.25rem; box-shadow:var(--shadow-sm);">
           <div style="font-size:0.75rem; color:var(--text-muted); text-transform:uppercase;">Sub-50ms Lookups</div>
-          <div style="font-size:1.8rem; font-weight:800; color:#fff; margin:0.4rem 0;">41ms</div>
+          <div style="font-size:1.8rem; font-weight:800; color:var(--text-primary); margin:0.4rem 0;">41ms</div>
           <div style="font-size:0.78rem; color:var(--accent-green);">Instant order retrieval from database</div>
         </div>
-        <div style="background:#13131c; border:1px solid var(--border-color); border-radius:10px; padding:1.25rem;">
+        <div style="background:var(--bg-card); border:1px solid var(--border-color); border-radius:10px; padding:1.25rem; box-shadow:var(--shadow-sm);">
           <div style="font-size:0.75rem; color:var(--text-muted); text-transform:uppercase;">AI Hallucinations</div>
           <div style="font-size:1.8rem; font-weight:800; color:var(--accent-blue); margin:0.4rem 0;">0.0%</div>
           <div style="font-size:0.78rem; color:var(--text-secondary);">100% verified against store records</div>
         </div>
-        <div style="background:#13131c; border:1px solid var(--border-color); border-radius:10px; padding:1.25rem;">
+        <div style="background:var(--bg-card); border:1px solid var(--border-color); border-radius:10px; padding:1.25rem; box-shadow:var(--shadow-sm);">
           <div style="font-size:0.75rem; color:var(--text-muted); text-transform:uppercase;">Live Automations</div>
-          <div style="font-size:1.8rem; font-weight:800; color:#fff; margin:0.4rem 0;">99.2%</div>
+          <div style="font-size:1.8rem; font-weight:800; color:var(--text-primary); margin:0.4rem 0;">99.2%</div>
           <div style="font-size:0.78rem; color:var(--accent-green);">Orders, inventory, coupons & returns</div>
         </div>
       `;
@@ -1365,16 +1371,16 @@ print("SQL Ran:", data['dbQuery'])`;
       titleEl.textContent = 'Omnichannel Unified Support Desk';
       descEl.textContent = 'Shopify customer chats, WooCommerce orders, and custom web visitors in one shared queue.';
       gridEl.innerHTML = `
-        <div style="background:#13131c; border:1px solid var(--border-color); border-radius:10px; padding:1.25rem;">
-          <div style="font-weight:700;">Unified Identity</div>
+        <div style="background:var(--bg-card); border:1px solid var(--border-color); border-radius:10px; padding:1.25rem; box-shadow:var(--shadow-sm);">
+          <div style="font-weight:700; color:var(--text-primary);">Unified Identity</div>
           <p style="font-size:0.78rem; color:var(--text-secondary); margin-top:6px;">Merges customer emails, past orders, and notes across channels.</p>
         </div>
-        <div style="background:#13131c; border:1px solid var(--border-color); border-radius:10px; padding:1.25rem;">
-          <div style="font-weight:700;">Zero-Lag Delivery</div>
+        <div style="background:var(--bg-card); border:1px solid var(--border-color); border-radius:10px; padding:1.25rem; box-shadow:var(--shadow-sm);">
+          <div style="font-weight:700; color:var(--text-primary);">Zero-Lag Delivery</div>
           <p style="font-size:0.78rem; color:var(--text-secondary); margin-top:6px;">Real-time bi-directional messaging with live typing signals.</p>
         </div>
-        <div style="background:#13131c; border:1px solid var(--border-color); border-radius:10px; padding:1.25rem;">
-          <div style="font-weight:700;">1-Click Escalation</div>
+        <div style="background:var(--bg-card); border:1px solid var(--border-color); border-radius:10px; padding:1.25rem; box-shadow:var(--shadow-sm);">
+          <div style="font-weight:700; color:var(--text-primary);">1-Click Escalation</div>
           <p style="font-size:0.78rem; color:var(--text-secondary); margin-top:6px;">Instant human agent takeover when shoppers need personal attention.</p>
         </div>
       `;
@@ -1382,19 +1388,19 @@ print("SQL Ran:", data['dbQuery'])`;
       titleEl.textContent = 'Precision Decision Engine';
       descEl.textContent = 'If Condition → Query Database → Answer That. Absolute accuracy with zero guesswork.';
       gridEl.innerHTML = `
-        <div style="background:#13131c; border:1px solid var(--border-color); border-radius:10px; padding:1.25rem;">
+        <div style="background:var(--bg-card); border:1px solid var(--border-color); border-radius:10px; padding:1.25rem; box-shadow:var(--shadow-sm);">
           <div style="font-family:monospace; color:var(--accent-green); font-size:0.75rem;">CHECK_ORDER</div>
-          <div style="font-weight:700; margin:4px 0;">Order Tracking</div>
+          <div style="font-weight:700; color:var(--text-primary); margin:4px 0;">Order Tracking</div>
           <div style="font-size:0.78rem; color:var(--text-secondary);">Direct SQL lookup of shipping status & carrier.</div>
         </div>
-        <div style="background:#13131c; border:1px solid var(--border-color); border-radius:10px; padding:1.25rem;">
+        <div style="background:var(--bg-card); border:1px solid var(--border-color); border-radius:10px; padding:1.25rem; box-shadow:var(--shadow-sm);">
           <div style="font-family:monospace; color:var(--accent-blue); font-size:0.75rem;">CHECK_PRODUCT</div>
-          <div style="font-weight:700; margin:4px 0;">Warehouse Stock</div>
+          <div style="font-weight:700; color:var(--text-primary); margin:4px 0;">Warehouse Stock</div>
           <div style="font-size:0.78rem; color:var(--text-secondary);">Live inventory counts and backorder status.</div>
         </div>
-        <div style="background:#13131c; border:1px solid var(--border-color); border-radius:10px; padding:1.25rem;">
+        <div style="background:var(--bg-card); border:1px solid var(--border-color); border-radius:10px; padding:1.25rem; box-shadow:var(--shadow-sm);">
           <div style="font-family:monospace; color:#f59e0b; font-size:0.75rem;">CHECK_PROMO</div>
-          <div style="font-weight:700; margin:4px 0;">Discount Codes</div>
+          <div style="font-weight:700; color:var(--text-primary); margin:4px 0;">Discount Codes</div>
           <div style="font-size:0.78rem; color:var(--text-secondary);">Validates active vouchers & cart requirements.</div>
         </div>
       `;
@@ -1402,16 +1408,16 @@ print("SQL Ran:", data['dbQuery'])`;
       titleEl.textContent = 'Customer 360 & Net Lifetime Value';
       descEl.textContent = 'See total spent, repeat purchase frequency, and risk tiers before answering.';
       gridEl.innerHTML = `
-        <div style="background:#13131c; border:1px solid var(--border-color); border-radius:10px; padding:1.25rem;">
-          <div style="font-weight:700;">Net LTV Tracking</div>
+        <div style="background:var(--bg-card); border:1px solid var(--border-color); border-radius:10px; padding:1.25rem; box-shadow:var(--shadow-sm);">
+          <div style="font-weight:700; color:var(--text-primary);">Net LTV Tracking</div>
           <p style="font-size:0.78rem; color:var(--text-secondary); margin-top:6px;">Calculates total gross purchases minus returns in real time.</p>
         </div>
-        <div style="background:#13131c; border:1px solid var(--border-color); border-radius:10px; padding:1.25rem;">
-          <div style="font-weight:700;">Automated Segmentation</div>
+        <div style="background:var(--bg-card); border:1px solid var(--border-color); border-radius:10px; padding:1.25rem; box-shadow:var(--shadow-sm);">
+          <div style="font-weight:700; color:var(--text-primary);">Automated Segmentation</div>
           <p style="font-size:0.78rem; color:var(--text-secondary); margin-top:6px;">VIP buyer tags, first-time shopper badges, and corporate flags.</p>
         </div>
-        <div style="background:#13131c; border:1px solid var(--border-color); border-radius:10px; padding:1.25rem;">
-          <div style="font-weight:700;">Return Risk Profiling</div>
+        <div style="background:var(--bg-card); border:1px solid var(--border-color); border-radius:10px; padding:1.25rem; box-shadow:var(--shadow-sm);">
+          <div style="font-weight:700; color:var(--text-primary);">Return Risk Profiling</div>
           <p style="font-size:0.78rem; color:var(--text-secondary); margin-top:6px;">Historical return analysis to prevent abusive return behavior.</p>
         </div>
       `;
@@ -1419,16 +1425,16 @@ print("SQL Ran:", data['dbQuery'])`;
       titleEl.textContent = 'Shopify & WordPress Native Integrations';
       descEl.textContent = '1-line liquid embed, WordPress child theme functions, and webhooks.';
       gridEl.innerHTML = `
-        <div style="background:#13131c; border:1px solid var(--border-color); border-radius:10px; padding:1.25rem;">
-          <div style="font-weight:700;">Shopify Theme Embed</div>
+        <div style="background:var(--bg-card); border:1px solid var(--border-color); border-radius:10px; padding:1.25rem; box-shadow:var(--shadow-sm);">
+          <div style="font-weight:700; color:var(--text-primary);">Shopify Theme Embed</div>
           <p style="font-size:0.78rem; color:var(--text-secondary); margin-top:6px;">Zero manual setup. Paste once inside theme.liquid.</p>
         </div>
-        <div style="background:#13131c; border:1px solid var(--border-color); border-radius:10px; padding:1.25rem;">
-          <div style="font-weight:700;">WooCommerce Hooks</div>
+        <div style="background:var(--bg-card); border:1px solid var(--border-color); border-radius:10px; padding:1.25rem; box-shadow:var(--shadow-sm);">
+          <div style="font-weight:700; color:var(--text-primary);">WooCommerce Hooks</div>
           <p style="font-size:0.78rem; color:var(--text-secondary); margin-top:6px;">Synchronizes order completions directly with your DB.</p>
         </div>
-        <div style="background:#13131c; border:1px solid var(--border-color); border-radius:10px; padding:1.25rem;">
-          <div style="font-weight:700;">Custom Web / React / Vue</div>
+        <div style="background:var(--bg-card); border:1px solid var(--border-color); border-radius:10px; padding:1.25rem; box-shadow:var(--shadow-sm);">
+          <div style="font-weight:700; color:var(--text-primary);">Custom Web / React / Vue</div>
           <p style="font-size:0.78rem; color:var(--text-secondary); margin-top:6px;">Single async script tag for any headless frontend.</p>
         </div>
       `;
@@ -1483,14 +1489,14 @@ print("SQL Ran:", data['dbQuery'])`;
             <div class="mock-product-row">
               <img src="https://images.unsplash.com/photo-1587829741301-dc798b83add3?auto=format&fit=crop&w=120&h=120&q=80" class="mock-product-thumb" alt="Desk Mat">
               <div style="flex:1;">
-                <div style="font-weight:600; font-size:0.8rem; color:#fff;">Minimalist Matte Black Desk Mat</div>
+                <div style="font-weight:600; font-size:0.8rem; color:var(--text-primary);">Minimalist Matte Black Desk Mat</div>
                 <div style="font-size:0.7rem; color:var(--text-secondary);">Qty: 1 • SKU-001 • $48.00</div>
               </div>
             </div>
             <div class="mock-product-row">
               <img src="https://images.unsplash.com/photo-1595225476474-87563907a212?auto=format&fit=crop&w=120&h=120&q=80" class="mock-product-thumb" alt="Keycaps">
               <div style="flex:1;">
-                <div style="font-weight:600; font-size:0.8rem; color:#fff;">Stealth Black PBT Keycaps Set</div>
+                <div style="font-weight:600; font-size:0.8rem; color:var(--text-primary);">Stealth Black PBT Keycaps Set</div>
                 <div style="font-size:0.7rem; color:var(--text-secondary);">Qty: 1 • SKU-002 • $60.00</div>
               </div>
             </div>
@@ -1520,7 +1526,7 @@ print("SQL Ran:", data['dbQuery'])`;
             <div class="mock-product-row">
               <img src="https://images.unsplash.com/photo-1595225476474-87563907a212?auto=format&fit=crop&w=120&h=120&q=80" class="mock-product-thumb" alt="Keycaps">
               <div style="flex:1;">
-                <div style="font-weight:600; font-size:0.8rem; color:#fff;">Stealth Black PBT Keycaps Set</div>
+                <div style="font-weight:600; font-size:0.8rem; color:var(--text-primary);">Stealth Black PBT Keycaps Set</div>
                 <div style="font-size:0.7rem; color:var(--accent-green);">Warehouse A • Fast Dispatch</div>
               </div>
               <button class="btn-pill btn-pill-primary" style="font-size:0.72rem; padding:0.35rem 0.75rem;" onclick="app.triggerDemoChat()">Order Now</button>
@@ -2007,7 +2013,7 @@ print("SQL Ran:", data['dbQuery'])`;
             </label>
           </td>
           <td>
-            <div style="font-weight:600; color:#fff;">${this.escapeHtml(rule.name)}</div>
+            <div style="font-weight:600; color:var(--text-primary);">${this.escapeHtml(rule.name)}</div>
             <div style="font-size:0.75rem; color:var(--text-muted); font-family:var(--font-mono);">intent: ${rule.intent}</div>
           </td>
           <td style="max-width:280px;">
@@ -2127,12 +2133,12 @@ print("SQL Ran:", data['dbQuery'])`;
         <tbody>
           ${this.dbStore.orders.map(o => `
             <tr>
-              <td style="font-weight:700; color:#fff;">#${o.order_id}</td>
+              <td style="font-weight:700; color:var(--text-primary);">#${o.order_id}</td>
               <td>${this.escapeHtml(o.customer_name)}<div style="font-size:0.75rem; color:var(--text-muted);">${o.customer_email}</div></td>
               <td><span class="badge-channel">${o.source}</span></td>
               <td><span class="brand-badge" style="font-size:0.7rem;">${o.status}</span></td>
               <td style="font-family:monospace; font-size:0.75rem;">${o.carrier} (${o.tracking_code})</td>
-              <td style="font-weight:700; color:#fff;">$${o.total_price.toFixed(2)}</td>
+              <td style="font-weight:700; color:var(--text-primary);">$${o.total_price.toFixed(2)}</td>
             </tr>
           `).join('')}
         </tbody>
@@ -2152,10 +2158,10 @@ print("SQL Ran:", data['dbQuery'])`;
           ${this.dbStore.products.map(p => `
             <tr>
               <td style="font-family:monospace; font-weight:700;">${p.sku}</td>
-              <td style="font-weight:600; color:#fff;">${this.escapeHtml(p.title)}</td>
+              <td style="font-weight:600; color:var(--text-primary);">${this.escapeHtml(p.title)}</td>
               <td>${p.category}</td>
               <td><span class="brand-badge">${p.stock_qty} units</span></td>
-              <td style="font-weight:700; color:#fff;">$${p.price.toFixed(2)}</td>
+              <td style="font-weight:700; color:var(--text-primary);">$${p.price.toFixed(2)}</td>
             </tr>
           `).join('')}
         </tbody>
@@ -2174,7 +2180,7 @@ print("SQL Ran:", data['dbQuery'])`;
         <tbody>
           ${this.dbStore.customers.map(c => `
             <tr>
-              <td style="font-weight:600; color:#fff;">${this.escapeHtml(c.name)}</td>
+              <td style="font-weight:600; color:var(--text-primary);">${this.escapeHtml(c.name)}</td>
               <td>${c.email}</td>
               <td><span class="badge-channel">${c.source}</span></td>
               <td>${c.orders_count}</td>
@@ -2196,7 +2202,7 @@ print("SQL Ran:", data['dbQuery'])`;
         <tbody>
           ${this.dbStore.promotions.map(p => `
             <tr>
-              <td style="font-family:monospace; font-weight:700; color:#fff;">${p.code}</td>
+              <td style="font-family:monospace; font-weight:700; color:var(--text-primary);">${p.code}</td>
               <td style="font-weight:600; color:var(--accent-green);">${p.discount}</td>
               <td style="color:var(--text-secondary);">${p.description}</td>
               <td><span class="brand-badge" style="font-size:0.7rem;">${p.status}</span></td>

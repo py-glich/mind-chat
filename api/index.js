@@ -276,7 +276,7 @@ app.post('/api/bots', (req, res) => {
     restock_requests: [],
     db_config: db_config || {
       db_type: normalizedPlatform.includes('Shopify') ? 'Shopify Storefront API' : (normalizedPlatform.includes('WordPress') ? 'WooCommerce REST API' : 'Custom PostgreSQL / MySQL'),
-      endpoint: 'http://localhost:3000/api/database',
+      endpoint: 'https://mind-chat-323j.vercel.app/api/database',
       api_key: `key_${botId.substring(0, 8)}`,
       status: 'verified'
     },

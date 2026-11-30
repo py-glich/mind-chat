@@ -363,7 +363,7 @@ const INITIAL_DATA = {
       ],
       db_config: {
         type: 'Managed Store Database',
-        endpoint: 'http://localhost:3000/api/database',
+        endpoint: 'https://mind-chat-323j.vercel.app/api/database',
         status: 'Connected'
       },
       stats: {
