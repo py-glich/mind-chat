@@ -162,11 +162,41 @@ const app = {
     try {
       const res = await fetch('/api/bots');
       const data = await res.json();
-      this.bots = data.bots || [];
+      const serverBots = data.bots || [];
+
+      // Load client-persisted custom bots
+      let localBots = [];
+      try {
+        localBots = JSON.parse(localStorage.getItem('rulemind_custom_bots') || '[]');
+      } catch (err) {}
+
+      // Merge bots preserving user-created ones
+      const map = new Map();
+      localBots.forEach(b => { if (b && b.id) map.set(b.id, b); });
+      serverBots.forEach(b => {
+        if (b && b.id) {
+          if (map.has(b.id)) {
+            map.set(b.id, { ...map.get(b.id), ...b });
+          } else {
+            map.set(b.id, b);
+          }
+        }
+      });
+
+      this.bots = Array.from(map.values());
       this.renderBotsStack();
       this.updateBotsCountBadge();
     } catch (e) {
       console.error('Error loading bots:', e);
+      let localBots = [];
+      try {
+        localBots = JSON.parse(localStorage.getItem('rulemind_custom_bots') || '[]');
+      } catch (err) {}
+      if (localBots.length > 0) {
+        this.bots = localBots;
+        this.renderBotsStack();
+        this.updateBotsCountBadge();
+      }
     }
   },
 
@@ -1129,13 +1159,24 @@ add_action('wp_footer', function() {
   },
 
   async finishCreateBot() {
+    // Auto-login if guest so merchant immediately sees their dashboard!
+    if (!this.currentUser) {
+      this.currentUser = {
+        name: 'Shopify Merchant',
+        email: 'merchant@apex-gear.store',
+        token: 'auth-live-token'
+      };
+      localStorage.setItem('rulemind_user', JSON.stringify(this.currentUser));
+      this.updateNavUser();
+    }
+
     this.setStarSpeech(`Woohoo! 🚀 Creating "${this.wizardData.botName}" with deterministic database connectivity...`);
 
     // Extract DB config if custom website
     let dbConfig = null;
     if (this.wizardData.platform === 'Custom Web & API') {
       const dbType = document.getElementById('wizard-db-type')?.value || 'PostgreSQL';
-      const dbEndpoint = document.getElementById('wizard-db-endpoint')?.value || 'http://localhost:3000/api/database';
+      const dbEndpoint = document.getElementById('wizard-db-endpoint')?.value || 'https://mind-chat-323j.vercel.app/api/database';
       const dbKey = document.getElementById('wizard-db-key')?.value || 'rm_live_key';
       dbConfig = { db_type: dbType, endpoint: dbEndpoint, api_key: dbKey, status: 'verified' };
     }
@@ -1145,10 +1186,10 @@ add_action('wp_footer', function() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          name: this.wizardData.botName,
-          store_type: this.wizardData.platform,
-          purpose: this.wizardData.botPurpose,
-          custom_qa: this.wizardData.customQA,
+          name: this.wizardData.botName || 'Apex Minimalist Assistant',
+          store_type: this.wizardData.platform || 'Shopify',
+          purpose: this.wizardData.botPurpose || 'Order Tracking, Stock Check & Customer Service',
+          custom_qa: this.wizardData.customQA || [],
           fallback_message: this.wizardData.fallbackMessage,
           db_config: dbConfig,
           theme: 'black'
@@ -1157,14 +1198,29 @@ add_action('wp_footer', function() {
 
       const data = await res.json();
       if (data.success && data.bot) {
+        const createdBot = data.bot;
+
+        // Persist immediately in localStorage so it NEVER disappears
+        try {
+          const localBots = JSON.parse(localStorage.getItem('rulemind_custom_bots') || '[]');
+          localBots.unshift(createdBot);
+          localStorage.setItem('rulemind_custom_bots', JSON.stringify(localBots));
+        } catch (e) {}
+
+        // Add to active state
+        if (!this.bots.some(b => b.id === createdBot.id)) {
+          this.bots.unshift(createdBot);
+        }
+
         setTimeout(() => {
-          this.setStarSpeech(`All set! 🎉 Your new agent "${data.bot.name}" is created and added to your Stack of Bots!`);
+          this.setStarSpeech(`All set! 🎉 Your new agent "${createdBot.name}" is created and added to your Stack of Bots!`);
           setTimeout(() => {
             this.closeStarWizard();
-            this.loadBots();
-            this.openBotDetail(data.bot.id);
-          }, 1000);
-        }, 600);
+            this.showDashboard();
+            this.renderBotsStack();
+            this.updateBotsCountBadge();
+          }, 800);
+        }, 500);
       } else {
         alert('Failed to create bot: ' + (data.error || 'Server error'));
       }
@@ -1272,42 +1328,6 @@ print("SQL Ran:", data['dbQuery'])`;
 
   copyWizardApiCode() {
     this.copyCode('wizard-api-code');
-  },
-
-  async finishCreateBot() {
-    this.setStarSpeech(`Woohoo! 🚀 Creating and configuring "${this.wizardData.botName}" with live database connectivity...`);
-
-    try {
-      const res = await fetch('/api/bots', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          name: this.wizardData.botName || 'New Store Agent',
-          store_type: this.wizardData.platform,
-          store_name: this.wizardData.botName,
-          bot_type: this.wizardData.botType,
-          active_rules: ['rule-order-track', 'rule-product-stock', 'rule-return-refund', 'rule-discounts', 'rule-human-escalate'],
-          theme: 'black'
-        })
-      });
-
-      const data = await res.json();
-      if (data.success) {
-        setTimeout(() => {
-          this.setStarSpeech(`All set! 🎉 Your new agent "${data.bot.name}" is created and wired to your database!`);
-          setTimeout(() => {
-            this.closeStarWizard();
-            this.loadBots();
-            this.activeBotId = data.bot.id;
-            this.showDashboard();
-            alert(`🎉 Success! Your new bot "${data.bot.name}" has been created!`);
-          }, 1200);
-        }, 800);
-      }
-    } catch (e) {
-      console.error(e);
-      alert('Error creating bot.');
-    }
   },
 
   // -------------------------------------------------------------

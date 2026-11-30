@@ -304,7 +304,7 @@ const INITIAL_DATA = {
   bots: [
     {
       id: 'bot-default',
-      name: 'Primary E-Commerce Agent (Old Bot)',
+      name: 'Apex Minimalist Store Bot',
       store_type: 'Shopify Storefront',
       store_name: 'Apex Minimalist Gear',
       theme: 'black',
