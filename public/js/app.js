@@ -473,7 +473,7 @@ const app = {
           <div class="qa-question-text">Q: ${this.escapeHtml(qa.question)}</div>
           <div class="qa-answer-text">A: ${this.escapeHtml(qa.answer)}</div>
         </div>
-        <button class="btn-pill btn-pill-secondary" style="font-size:0.75rem; border-color:#381c22; color:#f87171;" onclick="app.deleteQA('${qa.id}')">
+        <button class="btn-pill btn-pill-secondary" style="font-size:0.75rem; border-color:#fecdd3; color:#e11d48; background:#fff1f2;" onclick="app.deleteQA('${qa.id}')">
           ✕ Delete
         </button>
       </div>
@@ -1551,10 +1551,10 @@ print("SQL Ran:", data['dbQuery'])`;
           • <strong>Discount:</strong> 10% Off Orders over $50<br>
           • <strong>Status:</strong> Active & Valid Storewide
 
-          <div class="mock-card" style="background:#131226; border-color:rgba(168,85,247,0.35);">
+          <div class="mock-card" style="background:#f5f3ff; border-color:#ddd6fe;">
             <div style="display:flex; justify-content:space-between; align-items:center;">
               <div>
-                <div style="font-weight:700; color:#c084fc; font-size:0.85rem;">PROMO VOUCHER: WELCOME10</div>
+                <div style="font-weight:700; color:#6d28d9; font-size:0.85rem;">PROMO VOUCHER: WELCOME10</div>
                 <div style="font-size:0.72rem; color:var(--text-secondary); margin-top:2px;">Applied automatically at checkout</div>
               </div>
               <span class="pill-badge-mint">10% OFF</span>
