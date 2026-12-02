@@ -1078,6 +1078,454 @@ add_action('wp_footer', function() {
         </div>
       `;
     }
+
+    // Append Complete Interactive Chat UI + Bot API Code Generator for ALL platforms
+    container.innerHTML += this.renderUiApiGeneratorCard(bot);
+    this.updateUiApiGenerator();
+  },
+
+  uiGenConfig: {
+    format: 'html',
+    title: '',
+    color: '#0021ff',
+    position: 'bottom-right',
+    greeting: 'Hi! 👋 Ask me about order tracking, stock availability, returns, or store FAQs.'
+  },
+
+  renderUiApiGeneratorCard(bot) {
+    const title = this.escapeHtml(bot.name || 'Store Support Bot');
+    const cfg = this.uiGenConfig;
+    const defaultFormat = (bot.store_type || '').includes('Shopify')
+      ? 'shopify'
+      : ((bot.store_type || '').includes('WordPress') ? 'wordpress' : 'html');
+    cfg.format = defaultFormat;
+    cfg.title = bot.name || 'Store Support Bot';
+
+    return `
+      <div class="ui-gen-card" id="ui-api-gen-card">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.75rem;">
+          <div>
+            <div style="font-weight:800; font-size:1.12rem; color:var(--text-primary);">
+              🎨 Complete Bot UI + Live API Code Generator
+            </div>
+            <div style="font-size:0.84rem; color:var(--text-secondary); margin-top:2px;">
+              Generates both the ready-to-use <strong>Chat Widget UI</strong> and live <strong>Bot API connection</strong> (<code>${bot.id}</code>) for Shopify, WordPress, React, or any HTML website.
+            </div>
+          </div>
+          <div style="display:flex; gap:0.5rem; flex-wrap:wrap;">
+            <button type="button" class="btn-pill btn-pill-secondary" style="font-size:0.78rem; padding:0.45rem 0.9rem;" onclick="app.downloadUiHtmlFile()">
+              ⬇️ Download UI + API (.html)
+            </button>
+            <button type="button" class="btn-pill btn-pill-primary" style="font-size:0.78rem; padding:0.45rem 0.95rem;" onclick="app.copyCode('ui-gen-code-output')">
+              📋 Copy UI + API Code
+            </button>
+          </div>
+        </div>
+
+        <!-- Customization Controls -->
+        <div class="ui-gen-controls">
+          <div>
+            <label class="auth-label" style="font-size:0.72rem;">Bot UI Header Title</label>
+            <input type="text" id="ui-gen-title" class="auth-input" value="${title}" oninput="app.updateUiApiGenerator()">
+          </div>
+          <div>
+            <label class="auth-label" style="font-size:0.72rem;">Welcome Greeting</label>
+            <input type="text" id="ui-gen-greeting" class="auth-input" value="${this.escapeHtml(cfg.greeting)}" oninput="app.updateUiApiGenerator()">
+          </div>
+          <div>
+            <label class="auth-label" style="font-size:0.72rem;">Position</label>
+            <select id="ui-gen-position" class="auth-input" onchange="app.updateUiApiGenerator()">
+              <option value="bottom-right" selected>Bottom Right</option>
+              <option value="bottom-left">Bottom Left</option>
+            </select>
+          </div>
+          <div>
+            <label class="auth-label" style="font-size:0.72rem;">Brand Accent Color</label>
+            <div class="ui-color-swatches">
+              <button type="button" class="ui-color-dot" style="background:#0021ff;" title="Royal Blue" onclick="app.setUiGenColor('#0021ff')"></button>
+              <button type="button" class="ui-color-dot" style="background:#10b981;" title="Emerald" onclick="app.setUiGenColor('#10b981')"></button>
+              <button type="button" class="ui-color-dot" style="background:#7c3aed;" title="Violet" onclick="app.setUiGenColor('#7c3aed')"></button>
+              <button type="button" class="ui-color-dot" style="background:#101820;" title="Obsidian" onclick="app.setUiGenColor('#101820')"></button>
+              <input type="color" id="ui-gen-color" value="#0021ff" style="width:28px; height:24px; border:none; background:none; cursor:pointer;" onchange="app.setUiGenColor(this.value)">
+            </div>
+          </div>
+        </div>
+
+        <!-- 2-Column Builder & Live Preview -->
+        <div class="ui-gen-workspace">
+          <div>
+            <div class="api-snippet-tabs" id="ui-gen-format-tabs" style="flex-wrap:wrap;">
+              <button type="button" class="api-tab-pill ${defaultFormat === 'html' ? 'active' : ''}" onclick="app.switchUiGenFormat('html', this)">Full UI + API (HTML/JS)</button>
+              <button type="button" class="api-tab-pill ${defaultFormat === 'shopify' ? 'active' : ''}" onclick="app.switchUiGenFormat('shopify', this)">Shopify UI + API</button>
+              <button type="button" class="api-tab-pill ${defaultFormat === 'wordpress' ? 'active' : ''}" onclick="app.switchUiGenFormat('wordpress', this)">WordPress UI + API</button>
+              <button type="button" class="api-tab-pill" onclick="app.switchUiGenFormat('react', this)">React / Next.js UI</button>
+              <button type="button" class="api-tab-pill" onclick="app.switchUiGenFormat('script', this)">1-Line Widget Tag</button>
+            </div>
+
+            <div class="code-header-bar">
+              <span id="ui-gen-filename">mindchat-ui-api.html</span>
+              <button type="button" class="btn-copy-mini" onclick="app.copyCode('ui-gen-code-output')">Copy Code</button>
+            </div>
+            <pre class="code-box" id="ui-gen-code-output" style="margin-top:0; border-top-left-radius:0; border-top-right-radius:0; height:320px; overflow:auto; white-space:pre; font-size:0.72rem; line-height:1.45;"></pre>
+          </div>
+
+          <!-- Live Interactive Preview -->
+          <div class="ui-preview-panel">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.65rem;">
+              <span style="font-size:0.75rem; font-weight:700; color:var(--finch-blue); text-transform:uppercase; letter-spacing:0.05em;">Live UI + API Preview</span>
+              <span style="font-size:0.7rem; color:#047857; font-weight:600;">● Connected: ${bot.id}</span>
+            </div>
+
+            <div class="ui-preview-box">
+              <div class="ui-preview-head">
+                <div style="display:flex; align-items:center; gap:0.55rem;">
+                  <div id="ui-prev-avatar" style="width:30px; height:30px; border-radius:8px; background:#0021ff; color:#fff; display:flex; align-items:center; justify-content:center; font-weight:800; font-size:0.85rem;">M</div>
+                  <div>
+                    <div id="ui-prev-title" style="font-weight:700; font-size:0.85rem; color:#101820;">${title}</div>
+                    <div style="font-size:0.68rem; color:#059669; font-weight:600;">● Zero-AI Live Database Bot</div>
+                  </div>
+                </div>
+                <span style="font-size:0.72rem; color:#64748b;" id="ui-prev-pos-tag">Bottom Right</span>
+              </div>
+
+              <div class="ui-preview-body" id="ui-prev-messages">
+                <div class="ui-preview-msg bot" id="ui-prev-greeting">${this.escapeHtml(cfg.greeting)}</div>
+              </div>
+
+              <form class="ui-preview-foot" onsubmit="app.testUiPreviewSend(event)">
+                <input type="text" id="ui-prev-input" class="auth-input" placeholder="Test live UI + API (e.g. #1042)..." style="flex:1; padding:0.45rem 0.7rem; font-size:0.78rem;">
+                <button type="submit" id="ui-prev-send-btn" class="btn-pill btn-pill-primary" style="padding:0.45rem 0.9rem; font-size:0.76rem; background:#0021ff;">Send</button>
+              </form>
+            </div>
+          </div>
+        </div>
+      </div>
+    `;
+  },
+
+  setUiGenColor(color) {
+    this.uiGenConfig.color = color;
+    const colorInput = document.getElementById('ui-gen-color');
+    if (colorInput) colorInput.value = color;
+    this.updateUiApiGenerator();
+  },
+
+  switchUiGenFormat(format, btn) {
+    this.uiGenConfig.format = format;
+    document.querySelectorAll('#ui-gen-format-tabs .api-tab-pill').forEach(b => b.classList.remove('active'));
+    if (btn) btn.classList.add('active');
+    this.updateUiApiGenerator();
+  },
+
+  updateUiApiGenerator() {
+    const titleEl = document.getElementById('ui-gen-title');
+    const greetEl = document.getElementById('ui-gen-greeting');
+    const posEl = document.getElementById('ui-gen-position');
+    const colorEl = document.getElementById('ui-gen-color');
+    const codeEl = document.getElementById('ui-gen-code-output');
+    const fileEl = document.getElementById('ui-gen-filename');
+    if (!codeEl) return;
+
+    const bot = this.bots.find(b => b.id === this.currentDetailBotId) || {
+      id: this.currentDetailBotId || 'bot-default',
+      name: (this.wizardData && this.wizardData.botName) || 'Store Support Bot',
+      store_type: 'Custom Website'
+    };
+
+    const cfg = {
+      title: (titleEl && titleEl.value.trim()) || bot.name || 'Store Support Bot',
+      greeting: (greetEl && greetEl.value.trim()) || 'Hi! 👋 Ask me about order tracking, stock, or returns.',
+      position: (posEl && posEl.value) || 'bottom-right',
+      color: (colorEl && colorEl.value) || this.uiGenConfig.color || '#0021ff',
+      format: this.uiGenConfig.format || 'html'
+    };
+
+    // Update Live Preview UI
+    const prevAvatar = document.getElementById('ui-prev-avatar');
+    const prevTitle = document.getElementById('ui-prev-title');
+    const prevGreet = document.getElementById('ui-prev-greeting');
+    const prevBtn = document.getElementById('ui-prev-send-btn');
+    const prevPos = document.getElementById('ui-prev-pos-tag');
+    if (prevAvatar) {
+      prevAvatar.style.background = cfg.color;
+      prevAvatar.textContent = cfg.title.charAt(0).toUpperCase();
+    }
+    if (prevTitle) prevTitle.textContent = cfg.title;
+    if (prevGreet) prevGreet.textContent = cfg.greeting;
+    if (prevBtn) prevBtn.style.background = cfg.color;
+    if (prevPos) prevPos.textContent = cfg.position === 'bottom-left' ? 'Bottom Left' : 'Bottom Right';
+
+    const filenames = {
+      html: 'mindchat-ui-api.html (Any Website)',
+      shopify: 'theme.liquid (Shopify UI + API)',
+      wordpress: 'functions.php (WordPress UI + API)',
+      react: 'MindChatWidget.jsx (React / Next.js)',
+      script: '1-Line Embed Tag'
+    };
+    if (fileEl) fileEl.textContent = filenames[cfg.format] || 'mindchat-ui-api.html';
+
+    codeEl.textContent = this.generateBotUiBundle(bot, cfg.format, cfg);
+  },
+
+  async testUiPreviewSend(e) {
+    if (e) e.preventDefault();
+    const input = document.getElementById('ui-prev-input');
+    const body = document.getElementById('ui-prev-messages');
+    const msg = input ? input.value.trim() : '';
+    if (!msg || !body) return;
+    input.value = '';
+
+    const botId = this.currentDetailBotId || this.activeBotId || 'bot-default';
+    const color = (document.getElementById('ui-gen-color')?.value) || '#0021ff';
+
+    const uDiv = document.createElement('div');
+    uDiv.className = 'ui-preview-msg user';
+    uDiv.style.background = color;
+    uDiv.textContent = msg;
+    body.appendChild(uDiv);
+    body.scrollTop = body.scrollHeight;
+
+    try {
+      const res = await fetch('/api/chat/message', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ botId, message: msg, source: 'Studio UI Preview' })
+      });
+      const data = await res.json();
+      const bDiv = document.createElement('div');
+      bDiv.className = 'ui-preview-msg bot';
+      bDiv.innerHTML = String(data.reply || '').replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>').replace(/\n/g, '<br>');
+      body.appendChild(bDiv);
+      body.scrollTop = body.scrollHeight;
+      this.handleWidgetChatResponse({ botId, message: msg, customer: { email: 'preview@store.com' }, response: data });
+    } catch (err) {
+      console.error(err);
+    }
+  },
+
+  downloadUiHtmlFile() {
+    const code = document.getElementById('ui-gen-code-output')?.textContent || '';
+    const botId = this.currentDetailBotId || 'bot-default';
+    const fullDoc = [
+      '<!DOCTYPE html>',
+      '<html lang="en">',
+      '<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0"><title>MindChat Bot UI Preview</title></head>',
+      '<body style="font-family:sans-serif;padding:40px;background:#f8fafc;">',
+      '<h2>MindChat Live Storefront Widget Preview</h2><p>Bot ID: ' + botId + '</p>',
+      code,
+      '</body></html>'
+    ].join('\n');
+    const blob = new Blob([fullDoc], { type: 'text/html' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `mindchat-widget-${botId}.html`;
+    a.click();
+    URL.revokeObjectURL(url);
+  },
+
+  generateBotUiBundle(bot, format, cfg = {}) {
+    const origin = window.location.origin;
+    const botId = (bot && bot.id) || 'bot-default';
+    const title = String(cfg.title || (bot && bot.name) || 'Store Support Bot').replace(/"/g, '&quot;');
+    const greeting = String(cfg.greeting || 'Hi! 👋 Ask me about your order, stock, or return policy.').replace(/"/g, '&quot;');
+    const color = /^#[0-9a-fA-F]{3,8}$/.test(cfg.color || '') ? cfg.color : '#0021ff';
+    const side = cfg.position === 'bottom-left' ? 'left' : 'right';
+
+    if (format === 'script') {
+      return [
+        `<!-- 1-Line Complete Chat UI + Bot API (${title}) -->`,
+        `<script src="${origin}/widget.js"`,
+        `  data-server="${origin}"`,
+        `  data-bot-id="${botId}"`,
+        `  data-bot-name="${title}"`,
+        `  data-primary-color="${color}"`,
+        `  data-greeting="${greeting}"`,
+        `  data-position="${cfg.position || 'bottom-right'}"`,
+        `  async></script>`
+      ].join('\n');
+    }
+
+    if (format === 'react') {
+      return [
+        `'use client';`,
+        `import React, { useState } from 'react';`,
+        ``,
+        `export default function MindChatWidget({ customer = { name: 'Visitor', email: 'visitor@store.com' } }) {`,
+        `  const [open, setOpen] = useState(false);`,
+        `  const [convId, setConvId] = useState(null);`,
+        `  const [input, setInput] = useState('');`,
+        `  const [loading, setLoading] = useState(false);`,
+        `  const [messages, setMessages] = useState([`,
+        `    { sender: 'bot', text: ${JSON.stringify(greeting)}, quickReplies: ['Track order #1042', 'Check stock', 'Return policy'] }`,
+        `  ]);`,
+        ``,
+        `  async function sendMessage(textToSend) {`,
+        `    const msg = (textToSend || input).trim();`,
+        `    if (!msg || loading) return;`,
+        `    if (!textToSend) setInput('');`,
+        `    setMessages((prev) => [...prev, { sender: 'user', text: msg }]);`,
+        `    setLoading(true);`,
+        `    try {`,
+        `      const res = await fetch('${origin}/api/chat/message', {`,
+        `        method: 'POST',`,
+        `        headers: { 'Content-Type': 'application/json' },`,
+        `        body: JSON.stringify({ conversationId: convId, botId: '${botId}', message: msg, customer })`,
+        `      });`,
+        `      const data = await res.json();`,
+        `      if (data.conversationId) setConvId(data.conversationId);`,
+        `      setMessages((prev) => [...prev, { sender: 'bot', text: data.reply, quickReplies: data.quickReplies || [] }]);`,
+        `    } catch (err) {`,
+        `      setMessages((prev) => [...prev, { sender: 'bot', text: 'Connection error. Please try again.' }]);`,
+        `    } finally {`,
+        `      setLoading(false);`,
+        `    }`,
+        `  }`,
+        ``,
+        `  return (`,
+        `    <div style={{ position: 'fixed', bottom: 24, ${side}: 24, zIndex: 999999, fontFamily: 'sans-serif' }}>`,
+        `      {open && (`,
+        `        <div style={{ width: 370, maxWidth: 'calc(100vw - 32px)', height: 520, background: '#fff', border: '1px solid #e5e7eb', borderRadius: 18, boxShadow: '0 20px 50px rgba(0,0,0,0.12)', display: 'flex', flexDirection: 'column', overflow: 'hidden', marginBottom: 14 }}>`,
+        `          <div style={{ padding: '14px 16px', background: '#f8fafc', borderBottom: '1px solid #e2e8f0', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>`,
+        `            <div>`,
+        `              <div style={{ fontWeight: 700, fontSize: 14, color: '#101820' }}>${title}</div>`,
+        `              <div style={{ fontSize: 11, color: '#059669', fontWeight: 600 }}>● Online • Instant DB Answers</div>`,
+        `            </div>`,
+        `            <button onClick={() => setOpen(false)} style={{ border: 'none', background: 'none', fontSize: 20, cursor: 'pointer', color: '#64748b' }}>&times;</button>`,
+        `          </div>`,
+        `          <div style={{ flex: 1, padding: 14, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 10 }}>`,
+        `            {messages.map((m, i) => (`,
+        `              <div key={i} style={{ alignSelf: m.sender === 'user' ? 'flex-end' : 'flex-start', maxWidth: '84%', padding: '10px 13px', borderRadius: 14, fontSize: 13, background: m.sender === 'user' ? '${color}' : '#f1f5f9', color: m.sender === 'user' ? '#fff' : '#101820', whiteSpace: 'pre-wrap' }}>`,
+        `                {m.text}`,
+        `                {m.quickReplies && m.quickReplies.length > 0 && (`,
+        `                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 8 }}>`,
+        `                    {m.quickReplies.map((qr, idx) => (`,
+        `                      <button key={idx} onClick={() => sendMessage(qr)} style={{ fontSize: 11, padding: '4px 9px', borderRadius: 12, border: '1px solid #cbd5e1', background: '#fff', cursor: 'pointer' }}>{qr}</button>`,
+        `                    ))}`,
+        `                  </div>`,
+        `                )}`,
+        `              </div>`,
+        `            ))}`,
+        `            {loading && <div style={{ fontSize: 12, color: '#64748b' }}>Checking database...</div>}`,
+        `          </div>`,
+        `          <form onSubmit={(e) => { e.preventDefault(); sendMessage(); }} style={{ padding: 10, borderTop: '1px solid #e2e8f0', background: '#f8fafc', display: 'flex', gap: 8 }}>`,
+        `            <input value={input} onChange={(e) => setInput(e.target.value)} placeholder="Ask order #, stock, or question..." style={{ flex: 1, padding: '8px 12px', borderRadius: 20, border: '1px solid #cbd5e1', fontSize: 13 }} />`,
+        `            <button type="submit" style={{ background: '${color}', color: '#fff', border: 'none', borderRadius: 20, padding: '8px 16px', fontWeight: 700, fontSize: 12, cursor: 'pointer' }}>Send</button>`,
+        `          </form>`,
+        `        </div>`,
+        `      )}`,
+        `      <button onClick={() => setOpen(!open)} style={{ width: 58, height: 58, borderRadius: '50%', background: '${color}', color: '#fff', border: '2px solid #fff', boxShadow: '0 10px 28px rgba(0,33,255,0.35)', fontSize: 22, cursor: 'pointer', float: '${side}' }}>💬</button>`,
+        `    </div>`,
+        `  );`,
+        `}`
+      ].join('\n');
+    }
+
+    const isShopify = format === 'shopify';
+    const isWp = format === 'wordpress';
+    const customerExpr = isShopify
+      ? `{ name: {{ customer.name | json }}, email: {{ customer.email | json }} }`
+      : (isWp
+        ? `{ name: '<?php echo esc_js($mc_name); ?>', email: '<?php echo esc_js($mc_email); ?>' }`
+        : `{ name: 'Store Visitor', email: 'visitor@store.com' }`);
+    const sourceVal = isShopify ? 'Shopify Storefront' : (isWp ? 'WordPress / WooCommerce' : 'Custom Website');
+
+    const htmlUiBlock = [
+      `<!-- MindChat Complete Standalone UI + Bot API (${botId}) -->`,
+      `<style>`,
+      `  #mc-root { position:fixed; bottom:24px; ${side}:24px; z-index:999999; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; }`,
+      `  #mc-btn { width:58px; height:58px; border-radius:50%; border:2px solid #fff; background:${color}; color:#fff; font-size:24px; cursor:pointer; box-shadow:0 10px 28px rgba(0,33,255,0.35); display:flex; align-items:center; justify-content:center; }`,
+      `  #mc-box { display:none; position:absolute; bottom:74px; ${side}:0; width:370px; max-width:calc(100vw - 32px); height:520px; max-height:calc(100vh - 110px); background:#fff; border:1px solid #e5e7eb; border-radius:18px; box-shadow:0 20px 55px rgba(0,0,0,0.14); flex-direction:column; overflow:hidden; }`,
+      `  #mc-box.mc-open { display:flex; }`,
+      `  .mc-head { padding:14px 16px; background:#f8fafc; border-bottom:1px solid #e2e8f0; display:flex; justify-content:space-between; align-items:center; }`,
+      `  .mc-body { flex:1; padding:14px; overflow-y:auto; display:flex; flex-direction:column; gap:10px; background:#fff; }`,
+      `  .mc-msg { padding:10px 13px; border-radius:14px; max-width:85%; font-size:13px; line-height:1.45; word-break:break-word; }`,
+      `  .mc-bot { background:#f1f5f9; color:#101820; align-self:flex-start; border-bottom-left-radius:4px; }`,
+      `  .mc-user { background:${color}; color:#fff; align-self:flex-end; border-bottom-right-radius:4px; }`,
+      `  .mc-qrs { display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; }`,
+      `  .mc-qr { font-size:11px; padding:5px 10px; border-radius:14px; border:1px solid #cbd5e1; background:#fff; color:#101820; cursor:pointer; }`,
+      `  .mc-foot { padding:10px 12px; background:#f8fafc; border-top:1px solid #e2e8f0; display:flex; gap:8px; }`,
+      `  #mc-in { flex:1; padding:9px 13px; border:1px solid #cbd5e1; border-radius:20px; font-size:13px; outline:none; color:#101820; background:#fff; }`,
+      `  #mc-send { background:${color}; color:#fff; border:none; border-radius:20px; padding:9px 16px; font-weight:700; font-size:12px; cursor:pointer; }`,
+      `</style>`,
+      `<div id="mc-root">`,
+      `  <div id="mc-box">`,
+      `    <div class="mc-head">`,
+      `      <div><strong style="font-size:14px;color:#101820;">${title}</strong><div style="font-size:11px;color:#059669;font-weight:600;">● Live Database Support</div></div>`,
+      `      <button type="button" id="mc-close" style="background:none;border:none;font-size:20px;color:#64748b;cursor:pointer;">&times;</button>`,
+      `    </div>`,
+      `    <div class="mc-body" id="mc-msgs">`,
+      `      <div class="mc-msg mc-bot">${greeting}`,
+      `        <div class="mc-qrs">`,
+      `          <button type="button" class="mc-qr" onclick="mcSend('Where is order #1042?')">📦 Track #1042</button>`,
+      `          <button type="button" class="mc-qr" onclick="mcSend('Return Policy')">🔄 Returns</button>`,
+      `          <button type="button" class="mc-qr" onclick="mcSend('Active promo codes')">🎉 Promos</button>`,
+      `        </div>`,
+      `      </div>`,
+      `    </div>`,
+      `    <form class="mc-foot" id="mc-form">`,
+      `      <input type="text" id="mc-in" placeholder="Type order #, product, or question..." autocomplete="off">`,
+      `      <button type="submit" id="mc-send">Send</button>`,
+      `    </form>`,
+      `  </div>`,
+      `  <button type="button" id="mc-btn" title="Open Chat">💬</button>`,
+      `</div>`,
+      `<script>`,
+      `(function() {`,
+      `  var API = '${origin}/api/chat/message';`,
+      `  var BOT_ID = '${botId}';`,
+      `  var convId = localStorage.getItem('mc_conv_' + BOT_ID) || null;`,
+      `  var box = document.getElementById('mc-box'), msgs = document.getElementById('mc-msgs'), inp = document.getElementById('mc-in');`,
+      `  document.getElementById('mc-btn').onclick = function() { box.classList.toggle('mc-open'); };`,
+      `  document.getElementById('mc-close').onclick = function() { box.classList.remove('mc-open'); };`,
+      `  function addMsg(role, text, qrs) {`,
+      `    var d = document.createElement('div');`,
+      `    d.className = 'mc-msg ' + (role === 'user' ? 'mc-user' : 'mc-bot');`,
+      `    d.innerHTML = String(text || '').replace(/\\*\\*(.*?)\\*\\*/g, '<strong>$1</strong>').replace(/\\n/g, '<br>');`,
+      `    if (qrs && qrs.length) {`,
+      `      var row = document.createElement('div'); row.className = 'mc-qrs';`,
+      `      qrs.forEach(function(q) { var b = document.createElement('button'); b.type='button'; b.className='mc-qr'; b.textContent=q; b.onclick=function(){ window.mcSend(q); }; row.appendChild(b); });`,
+      `      d.appendChild(row);`,
+      `    }`,
+      `    msgs.appendChild(d); msgs.scrollTop = msgs.scrollHeight;`,
+      `  }`,
+      `  window.mcSend = async function(preset) {`,
+      `    var text = (preset || inp.value).trim(); if (!text) return;`,
+      `    if (!preset) inp.value = '';`,
+      `    addMsg('user', text);`,
+      `    try {`,
+      `      var res = await fetch(API, {`,
+      `        method: 'POST',`,
+      `        headers: { 'Content-Type': 'application/json' },`,
+      `        body: JSON.stringify({ conversationId: convId, botId: BOT_ID, source: '${sourceVal}', message: text, customer: ${customerExpr} })`,
+      `      });`,
+      `      var data = await res.json();`,
+      `      if (data.conversationId) { convId = data.conversationId; localStorage.setItem('mc_conv_' + BOT_ID, convId); }`,
+      `      addMsg('bot', data.reply || 'Sorry, please try again.', data.quickReplies || []);`,
+      `    } catch (e) { addMsg('bot', 'Connection error.'); }`,
+      `  };`,
+      `  document.getElementById('mc-form').onsubmit = function(e) { e.preventDefault(); window.mcSend(); };`,
+      `})();`,
+      `<` + `/script>`
+    ].join('\n');
+
+    if (isWp) {
+      return [
+        `<?php`,
+        `// Paste in your WordPress theme functions.php or WPCode snippet:`,
+        `add_action('wp_footer', function() {`,
+        `  $user = wp_get_current_user();`,
+        `  $mc_name = is_user_logged_in() ? $user->display_name : 'Store Visitor';`,
+        `  $mc_email = is_user_logged_in() ? $user->user_email : 'visitor@store.com';`,
+        `  ?>`,
+        htmlUiBlock,
+        `  <?php`,
+        `});`,
+        `?>`
+      ].join('\n');
+    }
+
+    return htmlUiBlock;
   },
 
   async verifyBotDb(botId) {
@@ -1288,8 +1736,13 @@ add_action('wp_footer', function() {
     }
 
     const apiCode = document.getElementById('wizard-api-code');
+    const apiFile = document.getElementById('wizard-api-filename');
     if (apiCode) {
-      apiCode.textContent = `curl -X POST ${origin}/api/chat/message \\\n  -H "Content-Type: application/json" \\\n  -d '{\n    "message": "Where is order #1042?",\n    "customer": { "name": "Jane Doe", "email": "jane@example.com" }\n  }'`;
+      const previewBotId = (this.wizardData && this.wizardData.botName ? 'bot-' + this.wizardData.botName.toLowerCase().replace(/[^a-z0-9]/g, '').substring(0, 8) : 'bot-default');
+      if (apiFile) apiFile.textContent = 'Full Chat UI + Bot API (HTML/CSS/JS)';
+      apiCode.textContent = this.generateBotUiBundle({ id: previewBotId, name: (this.wizardData && this.wizardData.botName) || 'Store Support Bot' }, 'html', {
+        title: (this.wizardData && this.wizardData.botName) || 'Store Support Bot'
+      });
     }
 
     const dbEndpointInput = document.getElementById('wizard-db-endpoint');
@@ -1497,16 +1950,24 @@ print("SQL Ran:", data['dbQuery'])`;
     const filenameEl = document.getElementById('wizard-api-filename');
     const codeEl = document.getElementById('wizard-api-code');
     const origin = window.location.origin;
+    const previewBotId = (this.wizardData && this.wizardData.botName ? 'bot-' + this.wizardData.botName.toLowerCase().replace(/[^a-z0-9]/g, '').substring(0, 8) : 'bot-default');
+    const mockBot = { id: previewBotId, name: (this.wizardData && this.wizardData.botName) || 'Store Support Bot' };
 
-    if (lang === 'curl') {
+    if (lang === 'ui-html') {
+      if (filenameEl) filenameEl.textContent = 'Full Chat UI + Bot API (HTML/CSS/JS)';
+      if (codeEl) codeEl.textContent = this.generateBotUiBundle(mockBot, 'html', { title: mockBot.name });
+    } else if (lang === 'ui-react') {
+      if (filenameEl) filenameEl.textContent = 'React / Next.js Chat UI + API (JSX)';
+      if (codeEl) codeEl.textContent = this.generateBotUiBundle(mockBot, 'react', { title: mockBot.name });
+    } else if (lang === 'curl') {
       if (filenameEl) filenameEl.textContent = 'cURL Terminal';
-      if (codeEl) codeEl.textContent = `curl -X POST ${origin}/api/chat/message \\\n  -H "Content-Type: application/json" \\\n  -d '{\n    "message": "Where is order #1042?",\n    "customer": { "name": "Jane Doe", "email": "jane@example.com" }\n  }'`;
+      if (codeEl) codeEl.textContent = `curl -X POST ${origin}/api/chat/message \\\n  -H "Content-Type: application/json" \\\n  -d '{\n    "botId": "${previewBotId}",\n    "message": "Where is order #1042?",\n    "customer": { "name": "Jane Doe", "email": "jane@example.com" }\n  }'`;
     } else if (lang === 'js') {
       if (filenameEl) filenameEl.textContent = 'JavaScript (Fetch)';
-      if (codeEl) codeEl.textContent = `// Query Bot & Live Database\nconst response = await fetch('${origin}/api/chat/message', {\n  method: 'POST',\n  headers: { 'Content-Type': 'application/json' },\n  body: JSON.stringify({\n    message: 'Where is order #1042?',\n    customer: { name: 'Jane Doe', email: 'jane@example.com' }\n  })\n});\nconst result = await response.json();\nconsole.log(result.reply, result.dbQuery);`;
+      if (codeEl) codeEl.textContent = `// Query Bot & Live Database\nconst response = await fetch('${origin}/api/chat/message', {\n  method: 'POST',\n  headers: { 'Content-Type': 'application/json' },\n  body: JSON.stringify({\n    botId: '${previewBotId}',\n    message: 'Where is order #1042?',\n    customer: { name: 'Jane Doe', email: 'jane@example.com' }\n  })\n});\nconst result = await response.json();\nconsole.log(result.reply, result.dbQuery);`;
     } else if (lang === 'python') {
       if (filenameEl) filenameEl.textContent = 'Python (requests)';
-      if (codeEl) codeEl.textContent = `import requests\n\nr = requests.post('${origin}/api/chat/message', json={\n    'message': 'Where is order #1042?',\n    'customer': {'name': 'Jane Doe', 'email': 'jane@example.com'}\n})\nprint(r.json())`;
+      if (codeEl) codeEl.textContent = `import requests\n\nr = requests.post('${origin}/api/chat/message', json={\n    'botId': '${previewBotId}',\n    'message': 'Where is order #1042?',\n    'customer': {'name': 'Jane Doe', 'email': 'jane@example.com'}\n})\nprint(r.json())`;
     }
   },
 

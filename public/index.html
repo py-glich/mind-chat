@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>MindChat: The Zero-AI Rule Customer Platform for E-Commerce Brands</title>
-  <link rel="stylesheet" href="/css/style.css?v=2.6.0">
+  <link rel="stylesheet" href="/css/style.css?v=2.8.0">
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='20' fill='%23000'/><path d='M30 50h40M50 30v40' stroke='%233b82f6' stroke-width='12' stroke-linecap='round'/></svg>">
 </head>
 <body>
@@ -1310,24 +1310,21 @@ add_action('wp_footer', function() {
         async&gt;&lt;/script&gt;</div>
 
           <div style="font-weight:700; font-size:0.9rem; color:var(--text-primary); margin:1.25rem 0 0.4rem;">
-            Step-by-Step Option 2: REST API with Database Query Execution
+            Step-by-Step Option 2: Complete Chat UI + Bot API Code
           </div>
-          <div class="api-snippet-tabs">
-            <button class="api-tab-pill active" onclick="app.switchWizardApiTab('curl', this)">cURL</button>
+          <div class="api-snippet-tabs" style="flex-wrap:wrap;">
+            <button class="api-tab-pill active" onclick="app.switchWizardApiTab('ui-html', this)">Full UI + API (HTML/JS)</button>
+            <button class="api-tab-pill" onclick="app.switchWizardApiTab('ui-react', this)">React UI + API</button>
+            <button class="api-tab-pill" onclick="app.switchWizardApiTab('curl', this)">cURL</button>
             <button class="api-tab-pill" onclick="app.switchWizardApiTab('js', this)">JavaScript</button>
             <button class="api-tab-pill" onclick="app.switchWizardApiTab('python', this)">Python</button>
           </div>
 
           <div class="code-header-bar">
-            <span id="wizard-api-filename">cURL Terminal</span>
-            <button class="btn-copy-mini" onclick="app.copyWizardApiCode()">Copy API Code</button>
+            <span id="wizard-api-filename">Full Chat UI + Bot API (HTML/CSS/JS)</span>
+            <button class="btn-copy-mini" onclick="app.copyWizardApiCode()">Copy UI + API Code</button>
           </div>
-          <div class="code-box" id="wizard-api-code" style="margin-top:0; border-top-left-radius:0; border-top-right-radius:0; font-size:0.75rem;">curl -X POST https://mind-chat-323j.vercel.app/api/chat/message \
-  -H "Content-Type: application/json" \
-  -d '{
-    "message": "Where is order #1042?",
-    "customer": { "name": "Jane Doe", "email": "jane@example.com" }
-  }'</div>
+          <pre class="code-box" id="wizard-api-code" style="margin-top:0; border-top-left-radius:0; border-top-right-radius:0; font-size:0.73rem; max-height:220px; overflow:auto; white-space:pre;"></pre>
         </div>
 
         <div style="margin-top:1.5rem; display:flex; justify-content:space-between;">
@@ -1339,7 +1336,7 @@ add_action('wp_footer', function() {
   </div>
 
   <!-- Embed Standalone Chat Widget -->
-  <script src="/widget.js?v=2.7.0" data-theme="black"></script>
-  <script src="/js/app.js?v=2.7.0"></script>
+  <script src="/widget.js?v=2.8.0" data-theme="black"></script>
+  <script src="/js/app.js?v=2.8.0"></script>
 </body>
 </html>

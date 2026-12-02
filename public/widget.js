@@ -23,6 +23,10 @@
   } catch (e) {}
   let currentBotId = EXPLICIT_BOT_ID || savedActiveBotId || 'bot-default';
   const STORE_SOURCE = (currentScript && currentScript.getAttribute('data-source')) || 'Storefront Web';
+  const BOT_NAME = (currentScript && currentScript.getAttribute('data-bot-name')) || 'MindChat Support';
+  const PRIMARY_COLOR = (currentScript && currentScript.getAttribute('data-primary-color')) || '#0021ff';
+  const GREETING = (currentScript && currentScript.getAttribute('data-greeting')) || '👋 Welcome to our store support desk! I am powered by deterministic store rules and live database lookups.';
+  const POSITION = (currentScript && currentScript.getAttribute('data-position')) === 'bottom-left' ? 'left' : 'right';
   const CUST_NAME = (currentScript && currentScript.getAttribute('data-customer-name')) || 'Store Visitor';
   const CUST_EMAIL = (currentScript && currentScript.getAttribute('data-customer-email')) || 'visitor@store.com';
 
@@ -35,9 +39,10 @@
   style.id = 'rulemind-widget-styles';
   style.textContent = `
     .rm-widget-root {
+      --rm-accent: ${PRIMARY_COLOR};
       position: fixed;
       bottom: 24px;
-      right: 24px;
+      ${POSITION}: 24px;
       z-index: 999999;
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
       color: #ffffff;
@@ -49,14 +54,14 @@
       width: 58px;
       height: 58px;
       border-radius: 50%;
-      background: linear-gradient(135deg, #0021ff 0%, #2a00cd 100%);
+      background: var(--rm-accent);
       color: #ffffff;
       border: 2px solid #ffffff;
       cursor: pointer;
       display: flex;
       align-items: center;
       justify-content: center;
-      box-shadow: 0 10px 28px rgba(0, 33, 255, 0.4);
+      box-shadow: 0 10px 28px rgba(0, 33, 255, 0.35);
       transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
       position: relative;
     }
@@ -93,7 +98,7 @@
     .rm-chat-box {
       position: absolute;
       bottom: 74px;
-      right: 0;
+      ${POSITION}: 0;
       width: 380px;
       height: 560px;
       max-width: calc(100vw - 32px);
@@ -400,9 +405,9 @@
       <!-- Header -->
       <div class="rm-header">
         <div class="rm-header-info">
-          <div class="rm-avatar">RM</div>
+          <div class="rm-avatar" style="background: var(--rm-accent);">${BOT_NAME.charAt(0).toUpperCase()}</div>
           <div class="rm-title-group">
-            <h4>RuleMind Support</h4>
+            <h4>${BOT_NAME}</h4>
             <div class="rm-subtitle">
               <span>●</span> Connected: ${STORE_SOURCE}
             </div>
@@ -414,7 +419,7 @@
       <!-- Messages Stream -->
       <div class="rm-body" id="rm-body">
         <div class="rm-msg bot">
-          👋 Welcome to our store support desk! I am powered by deterministic store rules and live database lookups.<br><br>
+          ${GREETING}<br><br>
           How can I help you today?
           <div class="rm-quick-replies">
             <button class="rm-chip" onclick="RuleMindWidget.send('Track order #1042')">📦 Track Order #1042</button>
