@@ -294,6 +294,46 @@ app.post('/api/bots', (req, res) => {
   res.json({ success: true, bot: newBot });
 });
 
+app.post('/api/bots/:id/hydrate', (req, res) => {
+  const incoming = req.body;
+  if (!incoming || !incoming.id) {
+    return res.status(400).json({ success: false, error: 'Bot payload required' });
+  }
+  const existing = db.getBotById(req.params.id);
+  const merged = {
+    ...incoming,
+    ...existing,
+    name: (existing && existing.name !== 'Apex Minimalist Assistant') ? existing.name : (incoming.name || existing.name),
+    store_type: (existing && existing.store_type !== 'WordPress / WooCommerce') ? existing.store_type : (incoming.store_type || existing.store_type),
+    purpose: incoming.purpose || existing.purpose,
+    fallback_message: incoming.fallback_message || existing.fallback_message,
+    custom_qa: existing.custom_qa && existing.custom_qa.length >= (incoming.custom_qa || []).length ? existing.custom_qa : (incoming.custom_qa || existing.custom_qa || []),
+    unanswered_questions: (() => {
+      const map = new Map();
+      [...(incoming.unanswered_questions || []), ...(existing.unanswered_questions || [])].forEach(q => {
+        if (!q || !q.question) return;
+        const k = q.question.trim().toLowerCase();
+        const prev = map.get(k);
+        if (!prev) map.set(k, { ...q });
+        else map.set(k, { ...(new Date(q.timestamp || 0) >= new Date(prev.timestamp || 0) ? q : prev), status: (prev.status === 'resolved' || q.status === 'resolved') ? 'resolved' : 'unanswered' });
+      });
+      return Array.from(map.values()).sort((a, b) => new Date(b.timestamp || 0) - new Date(a.timestamp || 0));
+    })(),
+    restock_requests: (() => {
+      const map = new Map();
+      [...(incoming.restock_requests || []), ...(existing.restock_requests || [])].forEach(r => {
+        if (!r) return;
+        const k = r.sku || r.id;
+        const prev = map.get(k);
+        map.set(k, prev ? { ...r, count: Math.max(prev.count || 1, r.count || 1) } : { ...r });
+      });
+      return Array.from(map.values());
+    })()
+  };
+  db.saveBot(merged);
+  res.json({ success: true, bot: merged });
+});
+
 app.delete('/api/bots/:id', (req, res) => {
   db.deleteBot(req.params.id);
   res.json({ success: true, deleted: true });

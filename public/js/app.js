@@ -222,7 +222,7 @@ const app = {
       const idx = localBots.findIndex(b => b && b.id === bot.id);
       if (idx >= 0) {
         localBots[idx] = bot;
-      } else if (bot.id !== 'bot-default') {
+      } else {
         localBots.unshift(bot);
       }
       localStorage.setItem('rulemind_custom_bots', JSON.stringify(localBots));
@@ -243,19 +243,35 @@ const app = {
         status: 'unanswered'
       };
 
-      const bot = this.bots.find(b => b.id === targetBotId);
-      if (bot) {
-        if (!bot.unanswered_questions) bot.unanswered_questions = [];
-        const cleanQ = String(item.question || '').trim().toLowerCase();
-        const exists = bot.unanswered_questions.some(
-          q => String(q.question || '').trim().toLowerCase() === cleanQ && q.status !== 'resolved'
-        );
-        if (!exists) {
-          bot.unanswered_questions.unshift(item);
-        }
-        this.syncBotToLocalStorage(bot);
-        this.renderBotsStack();
+      let bot = this.bots.find(b => b.id === targetBotId);
+      if (!bot) {
+        try {
+          const localBots = JSON.parse(localStorage.getItem('rulemind_custom_bots') || '[]');
+          bot = localBots.find(b => b && b.id === targetBotId) || null;
+        } catch (err) {}
       }
+      if (!bot) {
+        bot = {
+          id: targetBotId,
+          name: targetBotId === 'bot-default' ? 'Apex Minimalist Store Bot' : 'Active Store Bot',
+          store_type: 'Shopify Storefront',
+          custom_qa: [],
+          unanswered_questions: [],
+          restock_requests: []
+        };
+        this.bots.unshift(bot);
+      }
+      if (!bot.unanswered_questions) bot.unanswered_questions = [];
+      const cleanQ = String(item.question || '').trim().toLowerCase();
+      const exists = bot.unanswered_questions.some(
+        q => String(q.question || '').trim().toLowerCase() === cleanQ && q.status !== 'resolved'
+      );
+      if (!exists) {
+        bot.unanswered_questions.unshift(item);
+      }
+      this.syncBotToLocalStorage(bot);
+      this.renderBotsStack();
+      this.updateBotsCountBadge();
     }
 
     if (this.currentDetailBotId && (this.currentDetailBotId === targetBotId || response.isUnanswered || response.dbActionExecuted)) {
@@ -271,26 +287,39 @@ const app = {
       const data = await res.json();
       const serverBots = data.bots || [];
 
-      // Load client-persisted custom bots
+      // Load client-persisted bots
       let localBots = [];
       try {
         localBots = JSON.parse(localStorage.getItem('rulemind_custom_bots') || '[]');
       } catch (err) {}
 
-      // Merge bots preserving user-created ones AND newly logged unanswered/restock items
+      // Merge memory (this.bots) + localStorage + serverBots so NO unanswered/restock items get wiped
       const map = new Map();
-      localBots.forEach(b => { if (b && b.id) map.set(b.id, b); });
+      (this.bots || []).forEach(b => { if (b && b.id) map.set(b.id, b); });
+      localBots.forEach(b => {
+        if (b && b.id) {
+          map.set(b.id, map.has(b.id) ? this.mergeBotRecords(map.get(b.id), b) : b);
+        }
+      });
       serverBots.forEach(b => {
         if (b && b.id) {
-          if (map.has(b.id)) {
-            map.set(b.id, this.mergeBotRecords(map.get(b.id), b));
-          } else {
-            map.set(b.id, b);
-          }
+          map.set(b.id, map.has(b.id) ? this.mergeBotRecords(map.get(b.id), b) : b);
         }
       });
 
       this.bots = Array.from(map.values());
+
+      // Keep active widget synced to persisted active bot ID if available
+      try {
+        const savedId = localStorage.getItem('rulemind_active_bot_id');
+        if (savedId && this.bots.some(b => b.id === savedId)) {
+          this.activeBotId = savedId;
+          if (window.RuleMindWidget && window.RuleMindWidget.setBotId) {
+            window.RuleMindWidget.setBotId(savedId);
+          }
+        }
+      } catch (err) {}
+
       this.renderBotsStack();
       this.updateBotsCountBadge();
     } catch (e) {
@@ -400,6 +429,7 @@ const app = {
   async openBotDetail(botId) {
     this.currentDetailBotId = botId;
     this.activeBotId = botId;
+    try { localStorage.setItem('rulemind_active_bot_id', botId); } catch (e) {}
     if (window.RuleMindWidget && window.RuleMindWidget.setBotId) {
       window.RuleMindWidget.setBotId(botId);
     }
@@ -435,6 +465,17 @@ const app = {
       if (botIdx >= 0) this.bots[botIdx] = bot;
       else this.bots.unshift(bot);
       this.syncBotToLocalStorage(bot);
+
+      // If client copy has unanswered/Q&A items missing from server instance (cold start / split lambda), hydrate server quietly
+      const serverUnansLen = (data.bot.unanswered_questions || []).length;
+      const mergedUnansLen = (bot.unanswered_questions || []).length;
+      if (mergedUnansLen > serverUnansLen || (data.bot.name === 'Apex Minimalist Assistant' && bot.name !== 'Apex Minimalist Assistant')) {
+        fetch(`/api/bots/${botId}/hydrate`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(bot)
+        }).catch(() => {});
+      }
 
       // Update header details
       const nameEl = document.getElementById('detail-bot-name');
@@ -1374,6 +1415,7 @@ add_action('wp_footer', function() {
 
         // Add to active state & set widget to test this bot
         this.activeBotId = createdBot.id;
+        try { localStorage.setItem('rulemind_active_bot_id', createdBot.id); } catch (e) {}
         if (window.RuleMindWidget && window.RuleMindWidget.setBotId) {
           window.RuleMindWidget.setBotId(createdBot.id);
         }

@@ -21,7 +21,7 @@ const INITIAL_DATA = {
       name: 'Order Tracking & Status',
       intent: 'order_status',
       trigger_type: 'keywords',
-      triggers: ['track', 'track order', 'track my order', 'order status', 'where is my order', 'where is order', 'delivery update', 'package', 'tracking'],
+      triggers: ['track order', 'track my order', 'track package', 'order status', 'where is my order', 'where is order', 'delivery update', 'package', 'tracking'],
       pattern: '(?:#|order\\s*(?:id|number|num|no\\.?)?\\s*#?\\s*|tracking\\s*(?:id|code|number)?\\s*#?\\s*)([0-9]{4,8})\\b',
       action_type: 'CHECK_ORDER',
       db_table: 'orders',
@@ -67,7 +67,7 @@ const INITIAL_DATA = {
       name: 'Product Stock & Price Check',
       intent: 'product_lookup',
       trigger_type: 'keywords',
-      triggers: ['stock', 'price', 'cost', 'available', 'inventory', 'buy', 'desk mat', 'keycaps', 'light bar', 'cable organizer'],
+      triggers: ['in stock', 'out of stock', 'stock', 'inventory', 'desk mat', 'keycaps', 'light bar', 'cable organizer', 'cable sorter', 'sku-001', 'sku-002', 'sku-003', 'sku-004'],
       action_type: 'CHECK_PRODUCT',
       db_table: 'products',
       lookup_field: 'sku_or_title',
@@ -120,7 +120,7 @@ const INITIAL_DATA = {
       name: 'Store Hours & Contact',
       intent: 'business_hours',
       trigger_type: 'keywords',
-      triggers: ['hours', 'open', 'timing', 'phone', 'contact info', 'email address', 'location', 'where are you'],
+      triggers: ['store hours', 'business hours', 'opening hours', 'when are you open', 'hours', 'timing', 'phone number', 'contact info', 'email address', 'where are you located'],
       action_type: 'DIRECT_RESPONSE',
       response_template: '🕒 **Store Hours & Contact Info:**\n\n' +
         '• **Online Store:** Open 24/7/365\n' +
@@ -709,7 +709,7 @@ const db = {
         if (!b.db_config) {
           b.db_config = {
             db_type: b.store_type && b.store_type.includes('Shopify') ? 'Shopify Storefront API' : (b.store_type && b.store_type.includes('WordPress') ? 'WooCommerce REST API' : 'Custom PostgreSQL / MySQL'),
-            endpoint: 'http://localhost:3000/api/database',
+            endpoint: 'https://mind-chat-323j.vercel.app/api/database',
             api_key: `key_${b.id.substring(0, 8)}`,
             status: 'verified'
           };

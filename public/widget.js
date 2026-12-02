@@ -16,7 +16,12 @@
   })();
 
   const SERVER_URL = (currentScript && currentScript.getAttribute('data-server')) || window.location.origin;
-  let currentBotId = (currentScript && currentScript.getAttribute('data-bot-id')) || 'bot-default';
+  const EXPLICIT_BOT_ID = (currentScript && currentScript.getAttribute('data-bot-id')) || null;
+  let savedActiveBotId = null;
+  try {
+    savedActiveBotId = !EXPLICIT_BOT_ID ? localStorage.getItem('rulemind_active_bot_id') : null;
+  } catch (e) {}
+  let currentBotId = EXPLICIT_BOT_ID || savedActiveBotId || 'bot-default';
   const STORE_SOURCE = (currentScript && currentScript.getAttribute('data-source')) || 'Storefront Web';
   const CUST_NAME = (currentScript && currentScript.getAttribute('data-customer-name')) || 'Store Visitor';
   const CUST_EMAIL = (currentScript && currentScript.getAttribute('data-customer-email')) || 'visitor@store.com';
@@ -582,6 +587,9 @@
         currentBotId = id;
         conversationId = null;
         localStorage.removeItem(STORAGE_KEY);
+      }
+      if (id && !EXPLICIT_BOT_ID) {
+        try { localStorage.setItem('rulemind_active_bot_id', id); } catch (e) {}
       }
     },
     getBotId: () => currentBotId
