@@ -18,6 +18,19 @@ app.use(cors({
 
 app.use(express.json());
 
+// Shared serverless KV sync (active when KV_REST_API_URL or UPSTASH_REDIS_REST_URL is configured)
+app.use('/api', async (req, res, next) => {
+  await db.ensureRemoteSynced();
+  const origJson = res.json.bind(res);
+  res.json = (body) => {
+    db.flushRemoteIfDirty()
+      .catch(() => {})
+      .finally(() => origJson(body));
+    return res;
+  };
+  next();
+});
+
 // Serve static assets locally
 const publicDir = path.join(__dirname, '..', 'public');
 app.use(express.static(publicDir));

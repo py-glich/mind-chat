@@ -500,9 +500,59 @@ const INITIAL_DATA = {
   ]
 };
 
-// Load or initialize DB with in-memory caching + mtime invalidation for serverless environments
+// Load or initialize DB with in-memory caching + mtime invalidation + optional Vercel KV / Upstash Redis REST sync
 let memoryCache = null;
 let memoryCacheMtime = 0;
+let isDirtyRemote = false;
+
+function getKvConfig() {
+  const url = process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL || '';
+  const token = process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN || '';
+  return (url && token) ? { url: url.replace(/\/$/, ''), token } : null;
+}
+
+async function ensureRemoteSynced() {
+  const kv = getKvConfig();
+  if (!kv) return;
+  try {
+    const res = await fetch(`${kv.url}/get/rulemind_store_db_v1`, {
+      headers: { Authorization: `Bearer ${kv.token}` }
+    });
+    if (!res.ok) return;
+    const payload = await res.json();
+    if (payload && payload.result) {
+      const parsed = typeof payload.result === 'string' ? JSON.parse(payload.result) : payload.result;
+      if (parsed && typeof parsed === 'object') {
+        memoryCache = parsed;
+        try {
+          fs.writeFileSync(DB_FILE, JSON.stringify(parsed, null, 2), 'utf-8');
+          memoryCacheMtime = fs.statSync(DB_FILE).mtimeMs;
+        } catch (e) {}
+      }
+    }
+  } catch (err) {
+    console.error('KV sync read error:', err.message);
+  }
+}
+
+async function flushRemoteIfDirty() {
+  if (!isDirtyRemote) return;
+  const kv = getKvConfig();
+  isDirtyRemote = false;
+  if (!kv || !memoryCache) return;
+  try {
+    await fetch(`${kv.url}`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${kv.token}`,
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify(['SET', 'rulemind_store_db_v1', JSON.stringify(memoryCache)])
+    });
+  } catch (err) {
+    console.error('KV sync write error:', err.message);
+  }
+}
 
 function loadDB() {
   // 1. Check active DB_FILE (e.g. /tmp in Vercel or ./data locally)
@@ -542,6 +592,7 @@ function loadDB() {
 
 function saveDB(data) {
   memoryCache = data;
+  isDirtyRemote = true;
   try {
     fs.writeFileSync(DB_FILE, JSON.stringify(data, null, 2), 'utf-8');
     try {
@@ -898,6 +949,9 @@ const db = {
     saveDB(data);
     return conv;
   },
+
+  ensureRemoteSynced,
+  flushRemoteIfDirty,
 
   resetDefaults: () => {
     saveDB(INITIAL_DATA);
