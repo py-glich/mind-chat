@@ -67,14 +67,23 @@ app.get('/api/plugin/download', (req, res) => {
 // -------------------------------------------------------------
 // CHAT API
 // -------------------------------------------------------------
-app.post('/api/chat/message', (req, res) => {
+// Shared handler for POST /api/chat/message and GET /api/chat/message fallback
+function handleChatRequest(req, res) {
   try {
-    const body = (req.body && typeof req.body === 'object') ? req.body : {};
-    const conversationId = body.conversationId || null;
-    const botId = (body.botId && String(body.botId).trim()) || 'bot-default';
-    const message = body.message;
-    const source = body.source || 'web';
-    const safeCustomer = (body.customer && typeof body.customer === 'object') ? body.customer : {};
+    const body = (req.method === 'GET' ? req.query : req.body) || {};
+    const safeBody = (body && typeof body === 'object') ? body : {};
+    const conversationId = safeBody.conversationId || null;
+    const botId = (safeBody.botId && String(safeBody.botId).trim()) || 'bot-default';
+    const message = safeBody.message;
+    const source = safeBody.source || 'web';
+    let rawCust = safeBody.customer;
+    if (typeof rawCust === 'string') {
+      try { rawCust = JSON.parse(rawCust); } catch (e) { rawCust = {}; }
+    }
+    const safeCustomer = (rawCust && typeof rawCust === 'object') ? rawCust : {
+      name: safeBody.customerName || 'Store Visitor',
+      email: safeBody.customerEmail || 'visitor@guest.com'
+    };
     if (!message || !String(message).trim()) {
       return res.status(400).json({ success: false, error: 'Message text is required' });
     }
@@ -164,7 +173,10 @@ app.post('/api/chat/message', (req, res) => {
     console.error('Error processing chat message:', err);
     return res.status(500).json({ success: false, error: 'Internal engine error' });
   }
-});
+}
+
+app.post('/api/chat/message', handleChatRequest);
+app.get('/api/chat/message', handleChatRequest);
 
 // -------------------------------------------------------------
 // RULES API (Rule Studio)

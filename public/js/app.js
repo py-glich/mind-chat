@@ -1304,14 +1304,25 @@ add_action('wp_footer', function() {
   },
 
   downloadUiHtmlFile() {
-    const code = document.getElementById('ui-gen-code-output')?.textContent || '';
-    const botId = this.currentDetailBotId || 'bot-default';
+    const bot = this.bots.find(b => b.id === this.currentDetailBotId) || {
+      id: this.currentDetailBotId || 'bot-default',
+      name: document.getElementById('ui-gen-title')?.value || 'Store Support Bot',
+      store_type: 'Custom Website'
+    };
+    const cfg = {
+      title: document.getElementById('ui-gen-title')?.value || bot.name,
+      greeting: document.getElementById('ui-gen-greeting')?.value || this.uiGenConfig.greeting,
+      position: document.getElementById('ui-gen-position')?.value || 'bottom-right',
+      color: document.getElementById('ui-gen-color')?.value || this.uiGenConfig.color || '#0021ff'
+    };
+    // Always export pure standalone HTML+CSS+JS (never unrendered Liquid/PHP)
+    const code = this.generateBotUiBundle(bot, 'html', cfg);
     const fullDoc = [
       '<!DOCTYPE html>',
       '<html lang="en">',
       '<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0"><title>MindChat Bot UI Preview</title></head>',
       '<body style="font-family:sans-serif;padding:40px;background:#f8fafc;">',
-      '<h2>MindChat Live Storefront Widget Preview</h2><p>Bot ID: ' + botId + '</p>',
+      '<h2>MindChat Live Storefront Widget Preview</h2><p>Bot ID: ' + bot.id + '</p>',
       code,
       '</body></html>'
     ].join('\n');
@@ -1319,7 +1330,7 @@ add_action('wp_footer', function() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `mindchat-widget-${botId}.html`;
+    a.download = `mindchat-widget-${bot.id}.html`;
     a.click();
     URL.revokeObjectURL(url);
   },
@@ -1495,16 +1506,22 @@ add_action('wp_footer', function() {
       `    var text = (preset || inp.value).trim(); if (!text) return;`,
       `    if (!preset) inp.value = '';`,
       `    addMsg('user', text);`,
+      `    var payload = { conversationId: convId, botId: BOT_ID, source: '${sourceVal}', message: text, customer: ${customerExpr} };`,
+      `    var tryFetch = async function() {`,
+      `      try {`,
+      `        var res = await fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=UTF-8' }, body: JSON.stringify(payload) });`,
+      `        return await res.json();`,
+      `      } catch (postErr) {`,
+      `        var qs = 'botId=' + encodeURIComponent(BOT_ID) + '&message=' + encodeURIComponent(text) + '&source=' + encodeURIComponent('${sourceVal}') + (convId ? '&conversationId=' + encodeURIComponent(convId) : '');`,
+      `        var resGet = await fetch(API + '?' + qs);`,
+      `        return await resGet.json();`,
+      `      }`,
+      `    };`,
       `    try {`,
-      `      var res = await fetch(API, {`,
-      `        method: 'POST',`,
-      `        headers: { 'Content-Type': 'text/plain;charset=UTF-8' },`,
-      `        body: JSON.stringify({ conversationId: convId, botId: BOT_ID, source: '${sourceVal}', message: text, customer: ${customerExpr} })`,
-      `      });`,
-      `      var data = await res.json();`,
+      `      var data = await tryFetch();`,
       `      if (data && data.conversationId) { convId = data.conversationId; try { localStorage.setItem('mc_conv_' + BOT_ID, convId); } catch (se) {} }`,
       `      addMsg('bot', (data && (data.reply || data.error)) || 'Sorry, please try again.', (data && data.quickReplies) || []);`,
-      `    } catch (e) { addMsg('bot', 'Connection error: ' + (e && e.message ? e.message : 'Server unreachable')); }`,
+      `    } catch (e) { addMsg('bot', 'Connection error (' + API + '): ' + (e && e.message ? e.message : 'Server unreachable')); }`,
       `  };`,
       `  document.getElementById('mc-send').onclick = function() { window.mcSend(); };`,
       `  inp.onkeydown = function(e) { if (e.key === 'Enter') { e.preventDefault(); window.mcSend(); } };`,

@@ -543,20 +543,27 @@
     appendMessage('user', msg);
 
     try {
-      const res = await fetch(`${SERVER_URL}/api/chat/message`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
-        body: JSON.stringify({
-          conversationId: conversationId,
-          botId: currentBotId,
-          message: msg,
-          source: STORE_SOURCE,
-          customer: {
-            name: CUST_NAME,
-            email: CUST_EMAIL
-          }
-        })
-      });
+      let res;
+      try {
+        res = await fetch(`${SERVER_URL}/api/chat/message`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
+          body: JSON.stringify({
+            conversationId: conversationId,
+            botId: currentBotId,
+            message: msg,
+            source: STORE_SOURCE,
+            customer: {
+              name: CUST_NAME,
+              email: CUST_EMAIL
+            }
+          })
+        });
+      } catch (postErr) {
+        const qs = `botId=${encodeURIComponent(currentBotId)}&message=${encodeURIComponent(msg)}&source=${encodeURIComponent(STORE_SOURCE)}` +
+          (conversationId ? `&conversationId=${encodeURIComponent(conversationId)}` : '');
+        res = await fetch(`${SERVER_URL}/api/chat/message?${qs}`);
+      }
 
       const data = await res.json();
       if (!res.ok || !data || data.success === false) {
