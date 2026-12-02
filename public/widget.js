@@ -545,7 +545,7 @@
     try {
       const res = await fetch(`${SERVER_URL}/api/chat/message`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
         body: JSON.stringify({
           conversationId: conversationId,
           botId: currentBotId,

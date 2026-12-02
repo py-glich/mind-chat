@@ -1288,7 +1288,7 @@ add_action('wp_footer', function() {
     try {
       const res = await fetch('/api/chat/message', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
         body: JSON.stringify({ botId, message: msg, source: 'Studio UI Preview' })
       });
       const data = await res.json();
@@ -1325,7 +1325,9 @@ add_action('wp_footer', function() {
   },
 
   generateBotUiBundle(bot, format, cfg = {}) {
-    const origin = window.location.origin;
+    const origin = (window.location.origin && /^https?:\/\//i.test(window.location.origin))
+      ? window.location.origin
+      : 'https://mind-chat-323j.vercel.app';
     const botId = (bot && bot.id) || 'bot-default';
     const title = String(cfg.title || (bot && bot.name) || 'Store Support Bot').replace(/"/g, '&quot;');
     const greeting = String(cfg.greeting || 'Hi! 👋 Ask me about your order, stock, or return policy.').replace(/"/g, '&quot;');
@@ -1369,7 +1371,7 @@ add_action('wp_footer', function() {
         `    try {`,
         `      const res = await fetch('${origin}/api/chat/message', {`,
         `        method: 'POST',`,
-        `        headers: { 'Content-Type': 'application/json' },`,
+        `        headers: { 'Content-Type': 'text/plain;charset=UTF-8' },`,
         `        body: JSON.stringify({ conversationId: convId, botId: '${botId}', message: msg, customer })`,
         `      });`,
         `      const data = await res.json();`,
@@ -1463,10 +1465,10 @@ add_action('wp_footer', function() {
       `        </div>`,
       `      </div>`,
       `    </div>`,
-      `    <form class="mc-foot" id="mc-form">`,
+      `    <div class="mc-foot" id="mc-form">`,
       `      <input type="text" id="mc-in" placeholder="Type order #, product, or question..." autocomplete="off">`,
-      `      <button type="submit" id="mc-send">Send</button>`,
-      `    </form>`,
+      `      <button type="button" id="mc-send">Send</button>`,
+      `    </div>`,
       `  </div>`,
       `  <button type="button" id="mc-btn" title="Open Chat">💬</button>`,
       `</div>`,
@@ -1496,7 +1498,7 @@ add_action('wp_footer', function() {
       `    try {`,
       `      var res = await fetch(API, {`,
       `        method: 'POST',`,
-      `        headers: { 'Content-Type': 'application/json' },`,
+      `        headers: { 'Content-Type': 'text/plain;charset=UTF-8' },`,
       `        body: JSON.stringify({ conversationId: convId, botId: BOT_ID, source: '${sourceVal}', message: text, customer: ${customerExpr} })`,
       `      });`,
       `      var data = await res.json();`,
@@ -1504,7 +1506,8 @@ add_action('wp_footer', function() {
       `      addMsg('bot', (data && (data.reply || data.error)) || 'Sorry, please try again.', (data && data.quickReplies) || []);`,
       `    } catch (e) { addMsg('bot', 'Connection error: ' + (e && e.message ? e.message : 'Server unreachable')); }`,
       `  };`,
-      `  document.getElementById('mc-form').onsubmit = function(e) { e.preventDefault(); window.mcSend(); };`,
+      `  document.getElementById('mc-send').onclick = function() { window.mcSend(); };`,
+      `  inp.onkeydown = function(e) { if (e.key === 'Enter') { e.preventDefault(); window.mcSend(); } };`,
       `})();`,
       `<` + `/script>`
     ].join('\n');

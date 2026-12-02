@@ -9,14 +9,21 @@ const RuleEngine = require('./ruleEngine');
 const app = express();
 const PORT = process.env.PORT || 3000;
 
-// CORS configured to allow Shopify, WordPress, and Custom domains
+// CORS configured to allow Shopify, WordPress, file:// previews, and Custom domains
 app.use(cors({
   origin: '*',
   methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
   allowedHeaders: ['Content-Type', 'Authorization']
 }));
 
-app.use(express.json());
+app.options('/api/{*splat}', (req, res) => {
+  res.setHeader('Access-Control-Allow-Origin', '*');
+  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+  res.sendStatus(204);
+});
+
+app.use(express.json({ type: ['application/json', 'text/plain', '*/json'] }));
 
 // Shared serverless KV sync (active when KV_REST_API_URL or UPSTASH_REDIS_REST_URL is configured)
 app.use('/api', async (req, res, next) => {
