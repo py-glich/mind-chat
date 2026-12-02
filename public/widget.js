@@ -322,67 +322,35 @@
     }
 
     .rm-send-btn {
-      width: 34px;
-      height: 34px;
-      border-radius: 50%;
       background: linear-gradient(135deg, #0021ff 0%, #2a00cd 100%);
       color: #ffffff;
       border: none;
+      border-radius: 20px;
+      padding: 9px 16px;
+      font-weight: 700;
+      font-size: 12px;
       cursor: pointer;
       display: flex;
       align-items: center;
       justify-content: center;
-      box-shadow: 0 2px 8px rgba(0, 33, 255, 0.35);
-      transition: transform 0.15s ease;
+      box-shadow: 0 2px 8px rgba(0, 33, 255, 0.3);
+      transition: transform 0.15s ease, box-shadow 0.15s ease;
+      white-space: nowrap;
     }
 
     .rm-send-btn:hover {
-      transform: scale(1.08);
-    }
-      gap: 8px;
-    }
-
-    .rm-input {
-      flex: 1;
-      background: #070812;
-      border: 1px solid rgba(139, 92, 246, 0.22);
-      border-radius: 8px;
-      padding: 10px 12px;
-      color: #ffffff;
-      font-size: 13px;
-      font-family: inherit;
-    }
-
-    .rm-input:focus {
-      outline: none;
-      border-color: #818cf8;
-      box-shadow: 0 0 0 2px rgba(99, 102, 241, 0.18);
-    }
-
-    .rm-send-btn {
-      background: linear-gradient(135deg, #4338ca 0%, #6366f1 50%, #7c3aed 100%);
-      color: #ffffff;
-      border: 1px solid rgba(168, 85, 247, 0.3);
-      border-radius: 8px;
-      padding: 10px 14px;
-      font-weight: 600;
-      font-size: 12px;
-      cursor: pointer;
-      transition: all 0.15s ease;
-    }
-
-    .rm-send-btn:hover {
-      filter: brightness(1.1);
-      box-shadow: 0 0 12px rgba(99, 102, 241, 0.35);
+      transform: translateY(-1px);
+      box-shadow: 0 4px 12px rgba(0, 33, 255, 0.45);
     }
 
     .rm-watermark {
       text-align: center;
       font-size: 10px;
-      color: #818cf8;
-      padding: 4px;
-      background: #0b0c18;
-      border-top: 1px solid rgba(139, 92, 246, 0.15);
+      font-weight: 600;
+      color: #64748b;
+      padding: 6px;
+      background: #f8fafc;
+      border-top: 1px solid #e2e8f0;
     }
 
     @media (max-width: 480px) {
@@ -580,6 +548,18 @@
         quickReplies: data.quickReplies
       });
 
+      // Notify host dashboard so unanswered logs & restock requests update immediately
+      try {
+        window.dispatchEvent(new CustomEvent('rulemind:chat-response', {
+          detail: {
+            botId: (data && data.botId) || currentBotId,
+            message: msg,
+            customer: { name: CUST_NAME, email: CUST_EMAIL },
+            response: data
+          }
+        }));
+      } catch (evtErr) {}
+
     } catch (err) {
       console.error('RuleMind send error:', err);
       appendMessage('bot', '⚠️ Connection error. Please ensure the RuleMind backend is running.');
@@ -597,6 +577,13 @@
     open: () => { if (!isOpen) toggle(); },
     close: () => { if (isOpen) toggle(); },
     send: sendMessage,
-    setBotId: (id) => { currentBotId = id; }
+    setBotId: (id) => {
+      if (id && id !== currentBotId) {
+        currentBotId = id;
+        conversationId = null;
+        localStorage.removeItem(STORAGE_KEY);
+      }
+    },
+    getBotId: () => currentBotId
   };
 })();

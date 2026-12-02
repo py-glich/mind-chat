@@ -121,9 +121,11 @@ app.post('/api/chat/message', (req, res) => {
     return res.json({
       success: true,
       conversationId: conv.id,
+      botId: conv.bot_id || botId,
       reply: result.reply,
       matchedRule: result.matchedRule,
       isUnanswered: Boolean(result.isUnanswered),
+      unansweredItem: result.unansweredItem || null,
       dbActionExecuted: result.dbActionExecuted,
       dbQuery: result.dbQuery || null,
       richCard: result.richCard || null,

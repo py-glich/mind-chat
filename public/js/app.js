@@ -28,6 +28,9 @@ const app = {
     this.startPolling();
     this.initGalaxyCanvas();
     this.initMockChatLoop();
+    window.addEventListener('rulemind:chat-response', (e) => {
+      this.handleWidgetChatResponse(e.detail);
+    });
   },
 
   // -------------------------------------------------------------
@@ -158,6 +161,110 @@ const app = {
   currentDetailBotId: null,
   activeBotDetailTab: 'unanswered',
 
+  mergeBotRecords(localBot, serverBot) {
+    if (!localBot) return serverBot;
+    if (!serverBot) return localBot;
+
+    const isServerStub = serverBot.name === 'Apex Minimalist Assistant' && localBot.name && localBot.name !== 'Apex Minimalist Assistant';
+    const merged = isServerStub ? { ...serverBot, ...localBot } : { ...localBot, ...serverBot };
+
+    // Union Custom Q&A
+    const qaMap = new Map();
+    [...(localBot.custom_qa || []), ...(serverBot.custom_qa || [])].forEach(q => {
+      if (!q || !q.question) return;
+      const key = q.id || q.question.trim().toLowerCase();
+      qaMap.set(key, q);
+    });
+    merged.custom_qa = Array.from(qaMap.values());
+
+    // Union Unanswered Questions (keep resolved status if resolved on either copy, newest first)
+    const unansByQuestion = new Map();
+    const allUnans = [...(localBot.unanswered_questions || []), ...(serverBot.unanswered_questions || [])];
+    allUnans.forEach(item => {
+      if (!item || !item.question) return;
+      const key = item.question.trim().toLowerCase();
+      const prev = unansByQuestion.get(key);
+      if (!prev) {
+        unansByQuestion.set(key, { ...item });
+      } else {
+        const isResolved = prev.status === 'resolved' || item.status === 'resolved';
+        const newer = new Date(item.timestamp || 0) >= new Date(prev.timestamp || 0) ? item : prev;
+        unansByQuestion.set(key, { ...newer, status: isResolved ? 'resolved' : 'unanswered' });
+      }
+    });
+    merged.unanswered_questions = Array.from(unansByQuestion.values())
+      .sort((a, b) => new Date(b.timestamp || 0) - new Date(a.timestamp || 0));
+
+    // Union Restock Requests by SKU
+    const restockMap = new Map();
+    [...(localBot.restock_requests || []), ...(serverBot.restock_requests || [])].forEach(r => {
+      if (!r) return;
+      const key = r.sku || r.id;
+      const prev = restockMap.get(key);
+      if (!prev) {
+        restockMap.set(key, { ...r });
+      } else {
+        restockMap.set(key, {
+          ...r,
+          count: Math.max(prev.count || 1, r.count || 1)
+        });
+      }
+    });
+    merged.restock_requests = Array.from(restockMap.values());
+
+    return merged;
+  },
+
+  syncBotToLocalStorage(bot) {
+    if (!bot || !bot.id) return;
+    try {
+      const localBots = JSON.parse(localStorage.getItem('rulemind_custom_bots') || '[]');
+      const idx = localBots.findIndex(b => b && b.id === bot.id);
+      if (idx >= 0) {
+        localBots[idx] = bot;
+      } else if (bot.id !== 'bot-default') {
+        localBots.unshift(bot);
+      }
+      localStorage.setItem('rulemind_custom_bots', JSON.stringify(localBots));
+    } catch (e) {}
+  },
+
+  handleWidgetChatResponse(detail) {
+    if (!detail || !detail.response) return;
+    const { botId, message, customer, response } = detail;
+    const targetBotId = botId || this.activeBotId || 'bot-default';
+
+    if (response.isUnanswered && message) {
+      const item = response.unansweredItem || {
+        id: `unans-${Date.now()}`,
+        question: message,
+        customer: (customer && (customer.email || customer.name)) || 'Guest Shopper',
+        timestamp: new Date().toISOString(),
+        status: 'unanswered'
+      };
+
+      const bot = this.bots.find(b => b.id === targetBotId);
+      if (bot) {
+        if (!bot.unanswered_questions) bot.unanswered_questions = [];
+        const cleanQ = String(item.question || '').trim().toLowerCase();
+        const exists = bot.unanswered_questions.some(
+          q => String(q.question || '').trim().toLowerCase() === cleanQ && q.status !== 'resolved'
+        );
+        if (!exists) {
+          bot.unanswered_questions.unshift(item);
+        }
+        this.syncBotToLocalStorage(bot);
+        this.renderBotsStack();
+      }
+    }
+
+    if (this.currentDetailBotId && (this.currentDetailBotId === targetBotId || response.isUnanswered || response.dbActionExecuted)) {
+      this.loadBotDetail(this.currentDetailBotId, { silent: true });
+    } else {
+      this.loadBots();
+    }
+  },
+
   async loadBots() {
     try {
       const res = await fetch('/api/bots');
@@ -170,13 +277,13 @@ const app = {
         localBots = JSON.parse(localStorage.getItem('rulemind_custom_bots') || '[]');
       } catch (err) {}
 
-      // Merge bots preserving user-created ones
+      // Merge bots preserving user-created ones AND newly logged unanswered/restock items
       const map = new Map();
       localBots.forEach(b => { if (b && b.id) map.set(b.id, b); });
       serverBots.forEach(b => {
         if (b && b.id) {
           if (map.has(b.id)) {
-            map.set(b.id, { ...map.get(b.id), ...b });
+            map.set(b.id, this.mergeBotRecords(map.get(b.id), b));
           } else {
             map.set(b.id, b);
           }
@@ -293,6 +400,9 @@ const app = {
   async openBotDetail(botId) {
     this.currentDetailBotId = botId;
     this.activeBotId = botId;
+    if (window.RuleMindWidget && window.RuleMindWidget.setBotId) {
+      window.RuleMindWidget.setBotId(botId);
+    }
     const stackView = document.getElementById('view-bots-stack');
     const detailView = document.getElementById('view-bot-detail');
 
@@ -303,16 +413,29 @@ const app = {
     await this.loadBotDetail(botId);
   },
 
-  async loadBotDetail(botId) {
+  async loadBotDetail(botId, opts = {}) {
     try {
       const res = await fetch(`/api/bots/${botId}`);
       const data = await res.json();
       if (!data.success || !data.bot) {
-        alert('Bot details could not be loaded.');
+        if (!opts.silent) alert('Bot details could not be loaded.');
         return;
       }
 
-      const bot = data.bot;
+      let localBot = this.bots.find(b => b.id === botId) || null;
+      if (!localBot) {
+        try {
+          const localBots = JSON.parse(localStorage.getItem('rulemind_custom_bots') || '[]');
+          localBot = localBots.find(b => b && b.id === botId) || null;
+        } catch (err) {}
+      }
+
+      const bot = this.mergeBotRecords(localBot, data.bot);
+      const botIdx = this.bots.findIndex(b => b.id === botId);
+      if (botIdx >= 0) this.bots[botIdx] = bot;
+      else this.bots.unshift(bot);
+      this.syncBotToLocalStorage(bot);
+
       // Update header details
       const nameEl = document.getElementById('detail-bot-name');
       const badgeEl = document.getElementById('detail-bot-platform-badge');
@@ -340,11 +463,21 @@ const app = {
       if (bQa) bQa.textContent = qaCount;
       if (bRestock) bRestock.textContent = restockCount;
 
-      // Render Tab Contents
-      this.renderUnansweredList(bot);
+      // Avoid interrupting if merchant is actively typing an answer in Unanswered Log during silent poll
+      const activeEl = document.activeElement;
+      const isTypingAnswer = opts.silent && (
+        (activeEl && activeEl.id && activeEl.id.startsWith('answer-input-')) ||
+        Array.from(document.querySelectorAll('[id^="answer-input-"]')).some(inp => inp.value && inp.value.trim().length > 0)
+      );
+
+      if (!isTypingAnswer) {
+        this.renderUnansweredList(bot);
+      }
       this.renderQAList(bot);
       this.renderRestockTable(bot);
-      this.renderIntegrationGuide(bot);
+      if (!opts.silent) {
+        this.renderIntegrationGuide(bot);
+      }
 
     } catch (e) {
       console.error('Error fetching bot details:', e);
@@ -436,6 +569,16 @@ const app = {
       });
       const data = await res.json();
       if (data.success) {
+        const bot = this.bots.find(b => b.id === this.currentDetailBotId);
+        if (bot) {
+          const target = (bot.unanswered_questions || []).find(q => q.id === qId);
+          if (target) {
+            target.status = 'resolved';
+            if (!bot.custom_qa) bot.custom_qa = [];
+            bot.custom_qa.push({ id: `qa-${Date.now()}`, question: target.question, answer });
+          }
+          this.syncBotToLocalStorage(bot);
+        }
         alert('✨ Success! The answer has been saved and your bot will now answer this question automatically!');
         this.loadBotDetail(this.currentDetailBotId);
       }
@@ -513,6 +656,12 @@ const app = {
       });
       const data = await res.json();
       if (data.success) {
+        const bot = this.bots.find(b => b.id === this.currentDetailBotId);
+        if (bot) {
+          if (!bot.custom_qa) bot.custom_qa = [];
+          bot.custom_qa.push(data.qa || { id: `qa-${Date.now()}`, question, answer });
+          this.syncBotToLocalStorage(bot);
+        }
         if (qInput) qInput.value = '';
         if (aInput) aInput.value = '';
         this.toggleAddQAForm(false);
@@ -528,6 +677,11 @@ const app = {
     if (!confirm('Are you sure you want to remove this Q&A from this bot?')) return;
     try {
       await fetch(`/api/bots/${this.currentDetailBotId}/qa/${qaId}`, { method: 'DELETE' });
+      const bot = this.bots.find(b => b.id === this.currentDetailBotId);
+      if (bot && bot.custom_qa) {
+        bot.custom_qa = bot.custom_qa.filter(q => q.id !== qaId);
+        this.syncBotToLocalStorage(bot);
+      }
       this.loadBotDetail(this.currentDetailBotId);
     } catch (e) {
       console.error(e);
@@ -922,6 +1076,12 @@ add_action('wp_footer', function() {
 
     try {
       await fetch(`/api/bots/${this.currentDetailBotId}`, { method: 'DELETE' });
+      this.bots = this.bots.filter(b => b.id !== this.currentDetailBotId);
+      try {
+        const localBots = JSON.parse(localStorage.getItem('rulemind_custom_bots') || '[]')
+          .filter(b => b && b.id !== this.currentDetailBotId);
+        localStorage.setItem('rulemind_custom_bots', JSON.stringify(localBots));
+      } catch (err) {}
       alert('Bot deleted successfully.');
       this.showBotsStack();
     } catch (e) {
@@ -1212,7 +1372,11 @@ add_action('wp_footer', function() {
           localStorage.setItem('rulemind_custom_bots', JSON.stringify(localBots));
         } catch (e) {}
 
-        // Add to active state
+        // Add to active state & set widget to test this bot
+        this.activeBotId = createdBot.id;
+        if (window.RuleMindWidget && window.RuleMindWidget.setBotId) {
+          window.RuleMindWidget.setBotId(createdBot.id);
+        }
         if (!this.bots.some(b => b.id === createdBot.id)) {
           this.bots.unshift(createdBot);
         }
@@ -1244,12 +1408,13 @@ add_action('wp_footer', function() {
     const filenameEl = document.getElementById('api-snippet-filename');
     const codeEl = document.getElementById('code-api-snippet');
     const origin = window.location.origin;
+    const botId = this.currentDetailBotId || this.activeBotId || 'bot-default';
 
     if (lang === 'curl') {
       if (filenameEl) filenameEl.textContent = 'Terminal (cURL)';
       if (codeEl) codeEl.textContent = `curl -X POST ${origin}/api/chat/message \\
   -H "Content-Type: application/json" \\
-  -d '{"message":"Where is order #1042?","source":"Custom App"}'`;
+  -d '{"botId":"${botId}","message":"Where is order #1042?","source":"Custom App"}'`;
     } else if (lang === 'js') {
       if (filenameEl) filenameEl.textContent = 'JavaScript (Fetch API)';
       if (codeEl) codeEl.textContent = `// Query RuleMind Bot & Store Database
@@ -1257,6 +1422,7 @@ const res = await fetch('${origin}/api/chat/message', {
   method: 'POST',
   headers: { 'Content-Type': 'application/json' },
   body: JSON.stringify({
+    botId: '${botId}',
     message: 'Where is order #1042?',
     customer: { name: 'Customer', email: 'shopper@store.com' }
   })
@@ -1271,6 +1437,7 @@ console.log('Order Data:', data.richCard);`;
 import requests
 
 response = requests.post('${origin}/api/chat/message', json={
+    'botId': '${botId}',
     'message': 'Where is order #1042?',
     'customer': {'name': 'Customer', 'email': 'shopper@store.com'}
 })
@@ -1976,10 +2143,19 @@ print("SQL Ran:", data['dbQuery'])`;
 
   startPolling() {
     setInterval(() => {
+      const dash = document.getElementById('view-dashboard');
+      const isDashVisible = dash && dash.classList.contains('active');
+      if (this.currentUser && isDashVisible) {
+        if (this.currentDetailBotId) {
+          this.loadBotDetail(this.currentDetailBotId, { silent: true });
+        } else {
+          this.loadBots();
+        }
+      }
       if (this.currentDashTab === 'sub-inbox' && this.currentUser) {
         this.loadConversations();
       }
-    }, 4000);
+    }, 5000);
   },
 
   // -------------------------------------------------------------

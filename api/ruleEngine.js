@@ -1,5 +1,23 @@
 const db = require('./db');
 
+const STOP_WORDS = new Set([
+  'what', 'when', 'where', 'which', 'have', 'does', 'with', 'about', 'your',
+  'accept', 'offer', 'take', 'give', 'provide', 'need', 'want', 'know',
+  'much', 'many', 'there', 'this', 'that', 'from', 'into', 'times', 'time',
+  'available', 'support', 'make', 'used', 'will', 'would', 'could', 'should'
+]);
+
+function escapeRegex(str) {
+  return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function matchesWordBoundary(lowerText, phrase) {
+  const clean = String(phrase || '').toLowerCase().trim();
+  if (!clean) return false;
+  const regex = new RegExp(`(?:^|[^a-z0-9])${escapeRegex(clean)}(?=$|[^a-z0-9])`, 'i');
+  return regex.test(lowerText);
+}
+
 class RuleEngine {
   /**
    * Process incoming customer message against database rules
@@ -11,15 +29,21 @@ class RuleEngine {
     const lowerText = rawText.toLowerCase();
     const rules = db.getRules().filter(r => r.is_active).sort((a, b) => a.priority - b.priority);
 
-    // Context continuation (e.g. user was prompted for order number in previous message)
+    // Context continuation (only if reply actually looks like an order ID, tracking code, or email)
     if (context.awaiting === 'order_id') {
-      const orderMatch = rawText.match(/\b\d{3,8}\b/) || rawText.match(/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/);
-      const queryValue = orderMatch ? orderMatch[0] : rawText;
-      const orderRule = rules.find(r => r.id === 'rule-order-track') || rules.find(r => r.action_type === 'CHECK_ORDER');
-      
-      if (orderRule) {
-        return this.executeOrderLookup(orderRule, queryValue, rawText);
+      const hasDigits = /\b\d{3,8}\b/.test(rawText);
+      const hasEmail = /[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/.test(rawText);
+      const hasTracking = /\b(?:fx|dhl|1z|usps)[-\w]{4,}\b/i.test(rawText);
+      if (hasDigits || hasEmail || hasTracking) {
+        const orderMatch = rawText.match(/\b\d{3,8}\b/) || rawText.match(/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/);
+        const queryValue = orderMatch ? orderMatch[0] : rawText;
+        const orderRule = rules.find(r => r.id === 'rule-order-track') || rules.find(r => r.action_type === 'CHECK_ORDER');
+
+        if (orderRule) {
+          return this.executeOrderLookup(orderRule, queryValue, rawText);
+        }
       }
+      // Otherwise shopper moved on to another topic; clear awaiting state and evaluate normally
     }
 
     // Context continuation for human takeover
@@ -39,16 +63,21 @@ class RuleEngine {
       for (const qa of bot.custom_qa) {
         if (!qa || !qa.question) continue;
         const qLower = qa.question.toLowerCase().trim();
-        const keywords = qLower.split(/[\s,?]+/).filter(w => w.length > 3 && !['what', 'when', 'where', 'have', 'does', 'with', 'about', 'your'].includes(w));
-        const matchedKeyword = keywords.length > 0 && keywords.some(k => lowerText.includes(k));
-        
-        if (lowerText.includes(qLower) || qLower.includes(lowerText) || matchedKeyword) {
+        const keywords = qLower
+          .split(/[\s,?.'"]+/)
+          .filter(w => w.length > 3 && !STOP_WORDS.has(w));
+        const matchedCount = keywords.filter(k => matchesWordBoundary(lowerText, k)).length;
+        const requiredMatches = keywords.length >= 2 ? 2 : 1;
+        const strongKeywordMatch = keywords.length > 0 && matchedCount >= requiredMatches;
+        const directSubstring = lowerText.includes(qLower) || (lowerText.length >= 8 && qLower.includes(lowerText));
+
+        if (directSubstring || strongKeywordMatch) {
           return {
             reply: qa.answer,
             matchedRule: { id: qa.id, name: `Custom Q&A: "${qa.question}"`, action_type: 'CUSTOM_QA' },
             dbActionExecuted: false,
             quickReplies: ['Ask another question', 'Track Order', 'Speak to Agent'],
-            contextUpdates: {}
+            contextUpdates: { awaiting: null }
           };
         }
       }
@@ -59,7 +88,7 @@ class RuleEngine {
       let isMatch = false;
       let extractedEntity = null;
 
-      // Pattern check (e.g. regex for order number #1042 or 1042)
+      // Pattern check (e.g. regex for order number #1042 or order 1042)
       if (rule.pattern) {
         try {
           const regex = new RegExp(rule.pattern, 'i');
@@ -73,11 +102,10 @@ class RuleEngine {
         }
       }
 
-      // Keyword check
+      // Word-boundary Keyword check
       if (!isMatch && Array.isArray(rule.triggers)) {
         for (const trigger of rule.triggers) {
-          const t = trigger.toLowerCase().trim();
-          if (lowerText.includes(t)) {
+          if (matchesWordBoundary(lowerText, trigger)) {
             isMatch = true;
             break;
           }
@@ -98,10 +126,11 @@ class RuleEngine {
     }
 
     // 2. Fallback if no rule matched (Log as Unanswered Question)
-    if (bot && rawText.length > 2) {
-      db.addUnansweredQuestion(bot.id, {
+    let unansweredItem = null;
+    if (bot && rawText.length > 1) {
+      unansweredItem = db.addUnansweredQuestion(bot.id, {
         question: rawText,
-        customer: (context.customer && context.customer.email) || context.customerEmail || 'Guest Shopper'
+        customer: (context.customer && (context.customer.email || context.customer.name)) || context.customerEmail || 'Guest Shopper'
       });
     }
 
@@ -112,9 +141,10 @@ class RuleEngine {
       reply: customFallback,
       matchedRule: null,
       isUnanswered: true,
+      unansweredItem,
       dbActionExecuted: false,
       quickReplies: ['📦 Track Order #1042', '🔄 Return Policy', '🏷️ Product Stock', '🎉 Discount Codes', '👨‍💼 Speak to Agent'],
-      contextUpdates: {}
+      contextUpdates: { awaiting: null }
     };
   }
 

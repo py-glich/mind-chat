@@ -21,8 +21,8 @@ const INITIAL_DATA = {
       name: 'Order Tracking & Status',
       intent: 'order_status',
       trigger_type: 'keywords',
-      triggers: ['track', 'order', 'status', 'where is my order', 'shipping', 'delivery update', 'package', 'tracking'],
-      pattern: '(?:order|#|tracking)?\\s*([0-9]{4,8})',
+      triggers: ['track', 'track order', 'track my order', 'order status', 'where is my order', 'where is order', 'delivery update', 'package', 'tracking'],
+      pattern: '(?:#|order\\s*(?:id|number|num|no\\.?)?\\s*#?\\s*|tracking\\s*(?:id|code|number)?\\s*#?\\s*)([0-9]{4,8})\\b',
       action_type: 'CHECK_ORDER',
       db_table: 'orders',
       lookup_field: 'order_id',
@@ -88,7 +88,7 @@ const INITIAL_DATA = {
       name: 'Discounts & Coupon Codes',
       intent: 'promotions',
       trigger_type: 'keywords',
-      triggers: ['discount', 'coupon', 'promo', 'code', 'voucher', 'sale', 'deal', 'offer'],
+      triggers: ['discount', 'coupon', 'promo', 'promo code', 'discount code', 'voucher', 'sale', 'special deal', 'special offer', 'discount offer'],
       action_type: 'CHECK_PROMOTION',
       db_table: 'promotions',
       response_template: '🎉 **Active Store Coupons & Deals:**\n\n' +
@@ -500,22 +500,28 @@ const INITIAL_DATA = {
   ]
 };
 
-// Load or initialize DB with in-memory caching for serverless environments
+// Load or initialize DB with in-memory caching + mtime invalidation for serverless environments
 let memoryCache = null;
+let memoryCacheMtime = 0;
 
 function loadDB() {
-  if (memoryCache) return memoryCache;
-
   // 1. Check active DB_FILE (e.g. /tmp in Vercel or ./data locally)
   try {
     if (fs.existsSync(DB_FILE)) {
+      const stat = fs.statSync(DB_FILE);
+      if (memoryCache && stat.mtimeMs === memoryCacheMtime) {
+        return memoryCache;
+      }
       const content = fs.readFileSync(DB_FILE, 'utf-8');
       memoryCache = JSON.parse(content);
+      memoryCacheMtime = stat.mtimeMs;
       return memoryCache;
     }
   } catch (err) {
     console.error('Error reading DB_FILE:', err);
   }
+
+  if (memoryCache) return memoryCache;
 
   // 2. Check bundled local store_db.json
   const bundledFile = path.join(__dirname, 'data', 'store_db.json');
@@ -538,6 +544,9 @@ function saveDB(data) {
   memoryCache = data;
   try {
     fs.writeFileSync(DB_FILE, JSON.stringify(data, null, 2), 'utf-8');
+    try {
+      memoryCacheMtime = fs.statSync(DB_FILE).mtimeMs;
+    } catch (e) {}
     return true;
   } catch (err) {
     // Graceful in read-only serverless: memoryCache maintains state during invocation
@@ -799,13 +808,26 @@ const db = {
   },
 
   addUnansweredQuestion: (botId, qData) => {
+    if (botId) db.getBotById(botId);
     const data = loadDB();
     const bot = (data.bots || []).find(b => b.id === botId) || (data.bots && data.bots[0]);
     if (!bot) return null;
     if (!bot.unanswered_questions) bot.unanswered_questions = [];
+
+    const cleanQ = String(qData.question || '').trim();
+    const existing = bot.unanswered_questions.find(
+      q => q.status !== 'resolved' && String(q.question || '').trim().toLowerCase() === cleanQ.toLowerCase()
+    );
+    if (existing) {
+      existing.timestamp = new Date().toISOString();
+      if (qData.customer) existing.customer = qData.customer;
+      saveDB(data);
+      return existing;
+    }
+
     const item = {
       id: `unans-${Date.now()}`,
-      question: qData.question,
+      question: cleanQ,
       customer: qData.customer || 'Guest Shopper',
       timestamp: new Date().toISOString(),
       status: 'unanswered'
