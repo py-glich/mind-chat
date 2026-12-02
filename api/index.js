@@ -67,7 +67,20 @@ app.get('/api/plugin/download', (req, res) => {
 // -------------------------------------------------------------
 // CHAT API
 // -------------------------------------------------------------
-// Shared handler for POST /api/chat/message and GET /api/chat/message fallback
+// Shared handler for POST /api/chat/message, GET /api/chat/message, and JSONP (?callback=)
+function sendChatResponse(req, res, statusCode, payload) {
+  const cb = req.method === 'GET' && req.query && req.query.callback ? String(req.query.callback) : '';
+  if (cb && /^[a-zA-Z_$][a-zA-Z0-9_$.]{0,63}$/.test(cb)) {
+    return db.flushRemoteIfDirty()
+      .catch(() => {})
+      .finally(() => {
+        res.setHeader('Content-Type', 'application/javascript; charset=utf-8');
+        res.status(200).send(`${cb}(${JSON.stringify(payload)});`);
+      });
+  }
+  return res.status(statusCode).json(payload);
+}
+
 function handleChatRequest(req, res) {
   try {
     const body = (req.method === 'GET' ? req.query : req.body) || {};
@@ -85,7 +98,7 @@ function handleChatRequest(req, res) {
       email: safeBody.customerEmail || 'visitor@guest.com'
     };
     if (!message || !String(message).trim()) {
-      return res.status(400).json({ success: false, error: 'Message text is required' });
+      return sendChatResponse(req, res, 400, { success: false, error: 'Message text is required' });
     }
     const convId = conversationId || `conv-${uuidv4().substring(0, 8)}`;
 
@@ -155,7 +168,7 @@ function handleChatRequest(req, res) {
 
     db.saveConversation(conv);
 
-    return res.json({
+    return sendChatResponse(req, res, 200, {
       success: true,
       conversationId: conv.id,
       botId: conv.bot_id || botId,
@@ -171,7 +184,7 @@ function handleChatRequest(req, res) {
     });
   } catch (err) {
     console.error('Error processing chat message:', err);
-    return res.status(500).json({ success: false, error: 'Internal engine error' });
+    return sendChatResponse(req, res, 500, { success: false, error: 'Internal engine error' });
   }
 }
 

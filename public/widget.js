@@ -542,10 +542,27 @@
 
     appendMessage('user', msg);
 
+    const qs = `botId=${encodeURIComponent(currentBotId)}&message=${encodeURIComponent(msg)}&source=${encodeURIComponent(STORE_SOURCE)}` +
+      (conversationId ? `&conversationId=${encodeURIComponent(conversationId)}` : '');
+
+    function sendViaJsonp() {
+      return new Promise((resolve, reject) => {
+        const cbName = '__rm_cb_' + Date.now() + '_' + Math.floor(Math.random() * 10000);
+        const sc = document.createElement('script');
+        const timer = setTimeout(() => { cleanup(); reject(new Error('Timeout')); }, 10000);
+        function cleanup() { clearTimeout(timer); try { delete window[cbName]; } catch (e) {} if (sc.parentNode) sc.parentNode.removeChild(sc); }
+        window[cbName] = (d) => { cleanup(); resolve(d); };
+        sc.onerror = () => { cleanup(); reject(new Error('JSONP failed')); };
+        sc.src = `${SERVER_URL}/api/chat/message?${qs}&callback=${cbName}`;
+        document.head.appendChild(sc);
+      });
+    }
+
     try {
-      let res;
+      let data = null;
+      let resOk = true;
       try {
-        res = await fetch(`${SERVER_URL}/api/chat/message`, {
+        const res = await fetch(`${SERVER_URL}/api/chat/message`, {
           method: 'POST',
           headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
           body: JSON.stringify({
@@ -553,20 +570,23 @@
             botId: currentBotId,
             message: msg,
             source: STORE_SOURCE,
-            customer: {
-              name: CUST_NAME,
-              email: CUST_EMAIL
-            }
+            customer: { name: CUST_NAME, email: CUST_EMAIL }
           })
         });
+        resOk = res.ok;
+        data = await res.json();
       } catch (postErr) {
-        const qs = `botId=${encodeURIComponent(currentBotId)}&message=${encodeURIComponent(msg)}&source=${encodeURIComponent(STORE_SOURCE)}` +
-          (conversationId ? `&conversationId=${encodeURIComponent(conversationId)}` : '');
-        res = await fetch(`${SERVER_URL}/api/chat/message?${qs}`);
+        try {
+          const resGet = await fetch(`${SERVER_URL}/api/chat/message?${qs}`);
+          resOk = resGet.ok;
+          data = await resGet.json();
+        } catch (getErr) {
+          data = await sendViaJsonp();
+          resOk = Boolean(data && data.success !== false);
+        }
       }
 
-      const data = await res.json();
-      if (!res.ok || !data || data.success === false) {
+      if (!resOk || !data || data.success === false) {
         appendMessage('bot', (data && (data.reply || data.error)) || '⚠️ Unable to process message right now.');
         return;
       }
