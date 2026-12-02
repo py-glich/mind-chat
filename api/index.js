@@ -62,7 +62,15 @@ app.get('/api/plugin/download', (req, res) => {
 // -------------------------------------------------------------
 app.post('/api/chat/message', (req, res) => {
   try {
-    const { conversationId, botId = 'bot-default', message, source = 'web', customer = {} } = req.body;
+    const body = (req.body && typeof req.body === 'object') ? req.body : {};
+    const conversationId = body.conversationId || null;
+    const botId = (body.botId && String(body.botId).trim()) || 'bot-default';
+    const message = body.message;
+    const source = body.source || 'web';
+    const safeCustomer = (body.customer && typeof body.customer === 'object') ? body.customer : {};
+    if (!message || !String(message).trim()) {
+      return res.status(400).json({ success: false, error: 'Message text is required' });
+    }
     const convId = conversationId || `conv-${uuidv4().substring(0, 8)}`;
 
     let conv = db.getConversationById(convId);
@@ -72,10 +80,10 @@ app.post('/api/chat/message', (req, res) => {
         bot_id: botId,
         source: source, // 'shopify', 'wordpress', 'custom_web'
         customer: {
-          name: customer.name || 'Store Visitor',
-          email: customer.email || 'visitor@guest.com',
-          ip: req.ip || '127.0.0.1',
-          ...customer
+          ...safeCustomer,
+          name: safeCustomer.name || 'Store Visitor',
+          email: safeCustomer.email || 'visitor@guest.com',
+          ip: req.ip || '127.0.0.1'
         },
         context: {
           awaiting: null,

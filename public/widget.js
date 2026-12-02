@@ -15,7 +15,18 @@
     return null;
   })();
 
-  const SERVER_URL = (currentScript && currentScript.getAttribute('data-server')) || window.location.origin;
+  const scriptOrigin = (function() {
+    try {
+      if (currentScript && currentScript.src && /^https?:\/\//i.test(currentScript.src)) {
+        return new URL(currentScript.src).origin;
+      }
+    } catch (e) {}
+    return (window.location.origin && /^https?:\/\//i.test(window.location.origin))
+      ? window.location.origin
+      : 'https://mind-chat-323j.vercel.app';
+  })();
+
+  const SERVER_URL = ((currentScript && currentScript.getAttribute('data-server')) || scriptOrigin).replace(/\/+$/, '');
   const EXPLICIT_BOT_ID = (currentScript && currentScript.getAttribute('data-bot-id')) || null;
   let savedActiveBotId = null;
   try {
@@ -31,7 +42,8 @@
   const CUST_EMAIL = (currentScript && currentScript.getAttribute('data-customer-email')) || 'visitor@store.com';
 
   const STORAGE_KEY = 'rulemind_conv_id';
-  let conversationId = localStorage.getItem(STORAGE_KEY) || null;
+  let conversationId = null;
+  try { conversationId = localStorage.getItem(STORAGE_KEY) || null; } catch (e) {}
   let isOpen = false;
 
   // 2. Inject CSS
@@ -468,7 +480,7 @@
     msgDiv.className = `rm-msg ${sender}`;
 
     // Markdown simple parse
-    let parsedText = text
+    let parsedText = String(text || 'Sorry, I could not process that request.')
       .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
       .replace(/\*(.*?)\*/g, '<em>$1</em>')
       .replace(/`([^`]+)`/g, '<code>$1</code>')
@@ -547,9 +559,14 @@
       });
 
       const data = await res.json();
+      if (!res.ok || !data || data.success === false) {
+        appendMessage('bot', (data && (data.reply || data.error)) || '⚠️ Unable to process message right now.');
+        return;
+      }
+
       if (data.conversationId) {
         conversationId = data.conversationId;
-        localStorage.setItem(STORAGE_KEY, conversationId);
+        try { localStorage.setItem(STORAGE_KEY, conversationId); } catch (storageErr) {}
       }
 
       appendMessage('bot', data.reply, {
