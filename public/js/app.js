@@ -1113,6 +1113,9 @@ add_action('wp_footer', function() {
             </div>
           </div>
           <div style="display:flex; gap:0.5rem; flex-wrap:wrap;">
+            <button type="button" class="btn-pill btn-pill-secondary" style="font-size:0.78rem; padding:0.45rem 0.9rem;" onclick="app.openHostedUiPreview()">
+              🌐 Open Live Hosted Preview
+            </button>
             <button type="button" class="btn-pill btn-pill-secondary" style="font-size:0.78rem; padding:0.45rem 0.9rem;" onclick="app.downloadUiHtmlFile()">
               ⬇️ Download UI + API (.html)
             </button>
@@ -1301,6 +1304,16 @@ add_action('wp_footer', function() {
     } catch (err) {
       console.error(err);
     }
+  },
+
+  openHostedUiPreview() {
+    const botId = this.currentDetailBotId || 'bot-default';
+    const title = document.getElementById('ui-gen-title')?.value || 'Store Support Bot';
+    const greeting = document.getElementById('ui-gen-greeting')?.value || this.uiGenConfig.greeting;
+    const position = document.getElementById('ui-gen-position')?.value || 'bottom-right';
+    const color = document.getElementById('ui-gen-color')?.value || this.uiGenConfig.color || '#0021ff';
+    const q = new URLSearchParams({ botId, title, greeting, position, color });
+    window.open(`${window.location.origin}/widget-preview.html?${q.toString()}`, '_blank');
   },
 
   downloadUiHtmlFile() {
@@ -1516,7 +1529,7 @@ add_action('wp_footer', function() {
       `        window[cbName] = function(d) { cleanup(); resolve(d); };`,
       `        sc.onerror = function() { cleanup(); reject(new Error('Failed to load API endpoint')); };`,
       `        sc.src = API + '?' + qs + '&callback=' + cbName;`,
-      `        document.head.appendChild(sc);`,
+      `        (document.head || document.body || document.documentElement).appendChild(sc);`,
       `      });`,
       `    };`,
       `    var tryFetch = async function() {`,

@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>MindChat Live Bot UI + API Preview</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: linear-gradient(135deg, #edf4ff 0%, #f8fafc 100%);
+      color: #101820;
+      min-height: 100vh;
+      padding: 2.5rem 1.5rem;
+    }
+    .preview-shell {
+      max-width: 780px;
+      margin: 0 auto;
+      background: #ffffff;
+      border: 1px solid #e5e7eb;
+      border-radius: 20px;
+      padding: 2rem;
+      box-shadow: 0 20px 50px rgba(0, 33, 255, 0.08);
+    }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: #ecfdf5;
+      color: #047857;
+      border: 1px solid #a7f3d0;
+      border-radius: 999px;
+      padding: 4px 12px;
+      font-size: 12px;
+      font-weight: 700;
+      margin-bottom: 1rem;
+    }
+    h1 { font-size: 1.65rem; margin-bottom: 0.5rem; }
+    p { color: #545454; font-size: 0.95rem; line-height: 1.6; margin-bottom: 1rem; }
+    .meta-box {
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 12px;
+      padding: 1rem 1.25rem;
+      font-size: 0.85rem;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 1.25rem;
+      margin-top: 1rem;
+    }
+    .meta-box strong { color: #101820; }
+    code { background: #edf4ff; color: #0021ff; padding: 2px 6px; border-radius: 4px; font-size: 0.82rem; }
+  </style>
+</head>
+<body>
+  <div class="preview-shell">
+    <div class="badge">● Same-Origin Live Widget Preview</div>
+    <h1 id="page-title">MindChat Live Bot Preview</h1>
+    <p>
+      This storefront preview runs the exact generated Chat UI + Bot API over HTTPS on <code>mind-chat-323j.vercel.app</code>, avoiding local <code>file://</code> browser extension blocks.
+    </p>
+    <div class="meta-box">
+      <div><strong>Bot ID:</strong> <code id="meta-bot-id">bot-default</code></div>
+      <div><strong>Widget Title:</strong> <span id="meta-title">Store Support Bot</span></div>
+      <div><strong>API Endpoint:</strong> <code>/api/chat/message</code></div>
+    </div>
+  </div>
+
+  <script>
+    (function() {
+      var p = new URLSearchParams(window.location.search);
+      var botId = p.get('botId') || 'bot-default';
+      var title = p.get('title') || 'Store Support Bot';
+      var greeting = p.get('greeting') || 'Hi! 👋 Ask me about order tracking, stock availability, returns, or store FAQs.';
+      var color = /^#[0-9a-fA-F]{3,8}$/.test(p.get('color') || '') ? p.get('color') : '#0021ff';
+      var position = p.get('position') === 'bottom-left' ? 'bottom-left' : 'bottom-right';
+
+      document.getElementById('meta-bot-id').textContent = botId;
+      document.getElementById('meta-title').textContent = title;
+      document.getElementById('page-title').textContent = title + ' — Live Preview';
+
+      var sc = document.createElement('script');
+      sc.src = window.location.origin + '/widget.js?v=3.3.0';
+      sc.setAttribute('data-server', window.location.origin);
+      sc.setAttribute('data-bot-id', botId);
+      sc.setAttribute('data-bot-name', title);
+      sc.setAttribute('data-primary-color', color);
+      sc.setAttribute('data-greeting', greeting);
+      sc.setAttribute('data-position', position);
+      sc.setAttribute('data-source', 'Hosted Live Preview');
+      sc.onload = function() {
+        if (window.RuleMindWidget && window.RuleMindWidget.open) {
+          window.RuleMindWidget.open();
+        }
+      };
+      document.body.appendChild(sc);
+    })();
+  </script>
+</body>
+</html>
