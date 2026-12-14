@@ -308,6 +308,24 @@
       border-radius: 20px;
       cursor: pointer;
       transition: all 0.15s ease;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .rm-msg code {
+      background: rgba(0, 33, 255, 0.08);
+      color: #0021ff;
+      padding: 1px 5px;
+      border-radius: 4px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.9em;
+    }
+
+    .rm-svg {
+      display: inline-block;
+      vertical-align: middle;
+      flex-shrink: 0;
     }
 
     .rm-chip:hover {
@@ -434,11 +452,11 @@
           ${GREETING}<br><br>
           How can I help you today?
           <div class="rm-quick-replies">
-            <button class="rm-chip" onclick="RuleMindWidget.send('Track order #1042')">📦 Track Order #1042</button>
-            <button class="rm-chip" onclick="RuleMindWidget.send('Return Policy')">🔄 Return Policy</button>
-            <button class="rm-chip" onclick="RuleMindWidget.send('Check desk mat stock')">🏷️ Check Stock</button>
-            <button class="rm-chip" onclick="RuleMindWidget.send('Active discount codes')">🎉 Promo Codes</button>
-            <button class="rm-chip" onclick="RuleMindWidget.send('Speak to human representative')">👨‍💼 Human Agent</button>
+            <button class="rm-chip" onclick="RuleMindWidget.send('Track order #1042')"><svg class="rm-svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/></svg> Track Order #1042</button>
+            <button class="rm-chip" onclick="RuleMindWidget.send('Return Policy')"><svg class="rm-svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg> Return Policy</button>
+            <button class="rm-chip" onclick="RuleMindWidget.send('Check desk mat stock')"><svg class="rm-svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/></svg> Check Stock</button>
+            <button class="rm-chip" onclick="RuleMindWidget.send('Active discount codes')"><svg class="rm-svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 12 20 22 4 22 4 12"/><rect x="2" y="7" width="20" height="5"/><line x1="12" y1="22" x2="12" y2="7"/></svg> Promo Codes</button>
+            <button class="rm-chip" onclick="RuleMindWidget.send('Speak to human representative')"><svg class="rm-svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg> Human Agent</button>
           </div>
         </div>
       </div>
@@ -446,11 +464,11 @@
       <!-- Footer Input -->
       <form class="rm-footer" id="rm-form">
         <input type="text" class="rm-input" id="rm-input" placeholder="Type order #, product, or question..." autocomplete="off">
-        <button type="submit" class="rm-send-btn">Send</button>
+        <button type="submit" class="rm-send-btn" style="gap:5px;">Send <svg class="rm-svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg></button>
       </form>
 
       <div class="rm-watermark">
-        ⚡ Zero-AI Deterministic Rule Engine
+        Zero-AI Deterministic Rule Engine
       </div>
     </div>
   `;
@@ -479,8 +497,11 @@
     const msgDiv = document.createElement('div');
     msgDiv.className = `rm-msg ${sender}`;
 
-    // Markdown simple parse
+    // Markdown simple parse (escape raw HTML first)
     let parsedText = String(text || 'Sorry, I could not process that request.')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
       .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
       .replace(/\*(.*?)\*/g, '<em>$1</em>')
       .replace(/`([^`]+)`/g, '<code>$1</code>')
@@ -492,7 +513,7 @@
     if (options.matchedRule) {
       const badge = document.createElement('div');
       badge.className = 'rm-rule-badge';
-      badge.innerHTML = `⚡ Rule: ${options.matchedRule.name}`;
+      badge.innerHTML = `<svg class="rm-svg" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg> Rule: ${options.matchedRule.name}`;
       msgDiv.appendChild(badge);
     }
 

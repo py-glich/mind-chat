@@ -353,6 +353,37 @@ const app = {
     this.loadBots();
   },
 
+  svgIcon(name) {
+    const attrs = 'class="ui-svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"';
+    const paths = {
+      bot: '<rect x="3" y="11" width="18" height="10" rx="2"/><circle cx="12" cy="5" r="2"/><path d="M12 7v4"/><line x1="8" y1="16" x2="8" y2="16"/><line x1="16" y1="16" x2="16" y2="16"/>',
+      bag: '<path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 0 1-8 0"/>',
+      globe: '<circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/>',
+      code: '<polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/>',
+      chat: '<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>',
+      help: '<circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/>',
+      box: '<path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/>',
+      user: '<path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>',
+      check: '<polyline points="20 6 9 17 4 12"/>',
+      sparkles: '<path d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275L12 3Z"/>',
+      plug: '<path d="M12 22v-5"/><path d="M9 8V2"/><path d="M15 8V2"/><path d="M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8Z"/>',
+      key: '<path d="m21 2-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0 3 3L22 7l-3-3m-3.5 3.5L19 4"/>',
+      clipboard: '<rect x="8" y="2" width="8" height="4" rx="1" ry="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/>',
+      download: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/>',
+      copy: '<rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>',
+      flame: '<path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"/>'
+    };
+    return `<svg ${attrs}>${paths[name] || paths.bot}</svg>`;
+  },
+
+  formatBotHtml(text) {
+    return this.escapeHtml(String(text || ''))
+      .replace(/`([^`]+)`/g, '<code style="background:rgba(0,33,255,0.08);color:#0021ff;padding:1px 5px;border-radius:4px;font-family:var(--font-mono);font-size:0.86em;">$1</code>')
+      .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
+      .replace(/\*(.*?)\*/g, '<em>$1</em>')
+      .replace(/\n/g, '<br>');
+  },
+
   renderBotsStack() {
     const grid = document.getElementById('bots-stack-grid');
     if (!grid) return;
@@ -360,14 +391,16 @@ const app = {
     if (!this.bots || this.bots.length === 0) {
       grid.innerHTML = `
         <div class="bot-empty-state">
-          <div style="font-size:3.5rem; margin-bottom:1rem;">🤖</div>
+          <div style="width:64px; height:64px; margin:0 auto 1rem; border-radius:16px; background:var(--bg-ice); color:var(--finch-blue); display:flex; align-items:center; justify-content:center;">
+            <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="10" rx="2"/><circle cx="12" cy="5" r="2"/><path d="M12 7v4"/><line x1="8" y1="16" x2="8" y2="16"/><line x1="16" y1="16" x2="16" y2="16"/></svg>
+          </div>
           <h2 style="font-size:1.8rem; font-weight:800; color:var(--text-primary); margin-bottom:0.75rem;">No Bots Created Yet</h2>
           <p style="color:var(--text-secondary); max-width:480px; margin:0 auto 2rem; font-size:0.95rem; line-height:1.6;">
             Create your first zero-AI deterministic bot. It connects directly to Shopify, WooCommerce, or your custom store database.
           </p>
           <button class="btn-new-bot-glow" style="margin:0 auto;" onclick="app.launchStarWizard()">
-            <span>✨</span>
-            <span>+ Create New Bot</span>
+            ${this.svgIcon('sparkles')}
+            <span>Create New Bot</span>
           </button>
         </div>
       `;
@@ -379,16 +412,16 @@ const app = {
       const unansCount = (b.unanswered_questions && b.unanswered_questions.filter(q => q.status !== 'resolved').length) || 0;
       const restockCount = (b.restock_requests && b.restock_requests.length) || 0;
 
-      let platformIcon = '💻';
-      if ((b.store_type || '').includes('Shopify')) platformIcon = '🛍️';
-      else if ((b.store_type || '').includes('WordPress')) platformIcon = '🌐';
+      let platformIcon = this.svgIcon('code');
+      if ((b.store_type || '').includes('Shopify')) platformIcon = this.svgIcon('bag');
+      else if ((b.store_type || '').includes('WordPress')) platformIcon = this.svgIcon('globe');
 
       return `
         <div class="bot-stack-card" onclick="app.openBotDetail('${b.id}')">
           <div>
             <div class="bot-stack-card-top">
               <div class="bot-stack-name">${this.escapeHtml(b.name)}</div>
-              <span class="bot-platform-badge">${platformIcon} ${this.escapeHtml(b.store_type || 'Custom Web')}</span>
+              <span class="bot-platform-badge" style="display:inline-flex;align-items:center;gap:5px;">${platformIcon} ${this.escapeHtml(b.store_type || 'Custom Web')}</span>
             </div>
 
             <div class="bot-stack-purpose">
@@ -397,16 +430,16 @@ const app = {
 
             <div class="bot-metrics-row">
               <div class="bot-metric-chip">
-                <span>💬</span>
-                <span><strong>${qaCount}</strong> Q&A Pairs</span>
+                ${this.svgIcon('chat')}
+                <span><strong class="tabular-nums">${qaCount}</strong> Q&amp;A Pairs</span>
               </div>
               <div class="bot-metric-chip ${unansCount > 0 ? 'alert' : ''}">
-                <span>❓</span>
-                <span><strong>${unansCount}</strong> Unanswered</span>
+                ${this.svgIcon('help')}
+                <span><strong class="tabular-nums">${unansCount}</strong> Unanswered</span>
               </div>
               <div class="bot-metric-chip">
-                <span>📦</span>
-                <span><strong>${restockCount}</strong> Restock Reqs</span>
+                ${this.svgIcon('box')}
+                <span><strong class="tabular-nums">${restockCount}</strong> Restock Reqs</span>
               </div>
             </div>
           </div>
@@ -414,11 +447,11 @@ const app = {
           <div class="bot-stack-card-footer">
             <div class="bot-status-pill">
               <span class="bot-status-dot"></span>
-              <span>Connected & Active</span>
+              <span>Connected &amp; Active</span>
             </div>
             <button class="bot-open-btn" onclick="event.stopPropagation(); app.openBotDetail('${b.id}')">
               <span>Open Studio</span>
-              <span>→</span>
+              <span>&rarr;</span>
             </button>
           </div>
         </div>
@@ -544,8 +577,10 @@ const app = {
     const list = bot.unanswered_questions || [];
     if (list.length === 0) {
       container.innerHTML = `
-        <div style="background:var(--bg-card); border:1px dashed var(--border-color); border-radius:var(--radius-md); padding:3.5rem 2rem; text-align:center;">
-          <div style="font-size:2.2rem; margin-bottom:0.75rem;">🎉</div>
+        <div style="background:var(--bg-card); border:1px dashed var(--border-color); border-radius:var(--radius-md); padding:3rem 1.5rem; text-align:center;">
+          <div style="width:48px; height:48px; margin:0 auto 0.75rem; border-radius:12px; background:#ecfdf5; color:#059669; display:flex; align-items:center; justify-content:center;">
+            ${this.svgIcon('check')}
+          </div>
           <div style="font-weight:700; color:var(--text-primary); font-size:1.1rem; margin-bottom:0.25rem;">No Unanswered Questions!</div>
           <div style="font-size:0.85rem; color:var(--text-muted); max-width:400px; margin:0 auto;">
             Your bot is answering every shopper query with precision rules and database records. When a customer asks a question without an answer, it will appear here.
@@ -562,14 +597,14 @@ const app = {
       return `
         <div class="unanswered-item-card ${isResolved ? 'resolved' : ''}">
           <div class="unanswered-header">
-            <div style="display:flex; align-items:center; gap:0.6rem;">
-              <span style="font-size:0.82rem; font-weight:600; color:var(--text-primary);">👤 ${this.escapeHtml(q.customer || 'Guest Shopper')}</span>
-              <span style="font-size:0.75rem; color:var(--text-muted);">• ${timeStr}</span>
+            <div style="display:flex; align-items:center; gap:0.5rem; flex-wrap:wrap;">
+              <span style="display:inline-flex; align-items:center; gap:5px; font-size:0.82rem; font-weight:600; color:var(--text-primary);">${this.svgIcon('user')} ${this.escapeHtml(q.customer || 'Guest Shopper')}</span>
+              <span class="tabular-nums" style="font-size:0.75rem; color:var(--text-muted);">&bull; ${timeStr}</span>
             </div>
             <div>
               ${isResolved 
-                ? '<span class="brand-badge" style="color:#059669; background:#ecfdf5; border-color:#a7f3d0;">✓ Answer Added to Bot</span>' 
-                : '<span class="brand-badge" style="color:#e11d48; background:#fff1f2; border-color:#fecdd3;">● Awaiting Answer</span>'}
+                ? '<span class="brand-badge" style="color:#059669; background:#ecfdf5; border-color:#a7f3d0;">Answer Added to Bot</span>' 
+                : '<span class="brand-badge" style="color:#e11d48; background:#fff1f2; border-color:#fecdd3;">Awaiting Answer</span>'}
             </div>
           </div>
 
@@ -580,13 +615,13 @@ const app = {
           ${!isResolved ? `
             <div class="unanswered-answer-form">
               <input type="text" id="answer-input-${q.id}" class="auth-input" style="flex:1;" placeholder="Type the answer your bot should give for this question...">
-              <button class="btn-pill btn-pill-primary" style="font-size:0.8rem; white-space:nowrap;" onclick="app.resolveUnanswered('${q.id}')">
-                ✨ Save Answer to Bot
+              <button class="btn-pill btn-pill-primary" style="font-size:0.8rem; white-space:nowrap; display:inline-flex; align-items:center; gap:6px;" onclick="app.resolveUnanswered('${q.id}')">
+                ${this.svgIcon('check')} Save Answer to Bot
               </button>
             </div>
           ` : `
             <div style="font-size:0.78rem; color:var(--text-muted);">
-              This question has been answered and added to the bot's permanent Custom Q&A database.
+              This question has been answered and added to the bot's permanent Custom Q&amp;A database.
             </div>
           `}
         </div>
@@ -637,14 +672,16 @@ const app = {
     const list = bot.custom_qa || [];
     if (list.length === 0) {
       container.innerHTML = `
-        <div style="background:var(--bg-card); border:1px dashed var(--border-color); border-radius:var(--radius-md); padding:3.5rem 2rem; text-align:center;">
-          <div style="font-size:2.2rem; margin-bottom:0.75rem;">💬</div>
-          <div style="font-weight:700; color:var(--text-primary); font-size:1.1rem; margin-bottom:0.25rem;">No Custom Q&A Pairs Added Yet</div>
+        <div style="background:var(--bg-card); border:1px dashed var(--border-color); border-radius:var(--radius-md); padding:3rem 1.5rem; text-align:center;">
+          <div style="width:48px; height:48px; margin:0 auto 0.75rem; border-radius:12px; background:var(--bg-ice); color:var(--finch-blue); display:flex; align-items:center; justify-content:center;">
+            ${this.svgIcon('chat')}
+          </div>
+          <div style="font-weight:700; color:var(--text-primary); font-size:1.1rem; margin-bottom:0.25rem;">No Custom Q&amp;A Pairs Added Yet</div>
           <div style="font-size:0.85rem; color:var(--text-muted); max-width:400px; margin:0 auto 1.5rem;">
             Add store-specific answers to FAQs (e.g. shipping zones, warranty, materials) so your bot can answer instantly.
           </div>
           <button class="btn-pill btn-pill-primary" style="font-size:0.82rem;" onclick="app.toggleAddQAForm(true)">
-            + Add First Question & Answer
+            + Add First Question &amp; Answer
           </button>
         </div>
       `;
@@ -653,12 +690,12 @@ const app = {
 
     container.innerHTML = list.map(qa => `
       <div class="qa-card-item">
-        <div style="flex:1;">
+        <div style="flex:1; min-width:0;">
           <div class="qa-question-text">Q: ${this.escapeHtml(qa.question)}</div>
           <div class="qa-answer-text">A: ${this.escapeHtml(qa.answer)}</div>
         </div>
         <button class="btn-pill btn-pill-secondary" style="font-size:0.75rem; border-color:#fecdd3; color:#e11d48; background:#fff1f2;" onclick="app.deleteQA('${qa.id}')">
-          ✕ Delete
+          Delete
         </button>
       </div>
     `).join('');
@@ -756,8 +793,8 @@ const app = {
           </td>
           <td>${this.escapeHtml(r.customer_email || 'guest@store.com')}</td>
           <td>
-            <span class="brand-badge" style="background:#f3e8ff; color:#7e22ce; border-color:#e9d5ff;">
-              🔥 ${r.count || 1} Shoppers
+            <span class="brand-badge tabular-nums" style="background:#f3e8ff; color:#7e22ce; border-color:#e9d5ff; display:inline-flex; align-items:center; gap:5px;">
+              ${this.svgIcon('flame')} ${r.count || 1} Shoppers
             </span>
           </td>
           <td style="font-size:0.8rem; color:var(--text-secondary);">${timeStr}</td>
@@ -789,8 +826,8 @@ const app = {
       container.innerHTML = `
         <div style="background:var(--bg-card); border:1px solid var(--border-color); border-radius:var(--radius-md); padding:1.75rem; margin-bottom:1.5rem;">
           <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:1rem; flex-wrap:wrap; gap:0.5rem;">
-            <div style="font-weight:700; font-size:1.05rem; color:var(--text-primary);">🛍️ Shopify theme.liquid Integration</div>
-            <span class="brand-badge">🟢 Webhooks & Inventory Sync Active</span>
+            <div style="font-weight:700; font-size:1.05rem; color:var(--text-primary); display:inline-flex; align-items:center; gap:8px;">${this.svgIcon('bag')} Shopify theme.liquid Integration</div>
+            <span class="brand-badge">Webhooks &amp; Inventory Sync Active</span>
           </div>
 
           <p style="font-size:0.86rem; color:var(--text-secondary); line-height:1.6; margin-bottom:1.5rem;">
@@ -799,8 +836,8 @@ const app = {
 
           <!-- Step-by-Step Instructions -->
           <div style="margin-bottom:1.5rem;">
-            <div style="font-weight:700; font-size:0.92rem; color:var(--text-primary); margin-bottom:0.75rem;">
-              📋 Step-by-Step Plugin Guide for Shopify
+            <div style="font-weight:700; font-size:0.92rem; color:var(--text-primary); margin-bottom:0.75rem; display:inline-flex; align-items:center; gap:7px;">
+              ${this.svgIcon('clipboard')} Step-by-Step Plugin Guide for Shopify
             </div>
 
             <div class="instruction-step">
@@ -852,7 +889,7 @@ const app = {
               <div class="step-num-badge">5</div>
               <div class="step-content">
                 <strong>Real-Time Order & Inventory Sync:</strong> In Shopify Admin, navigate to <strong>Settings → Notifications → Webhooks</strong>. Click <strong>Create webhook</strong>, select Event: <code>orders/create</code>, and paste your webhook endpoint URL:
-                <div style="margin-top:0.35rem; font-family:var(--font-mono); font-size:0.75rem; color:var(--finch-blue); background:var(--bg-ice); padding:0.4rem 0.75rem; border-radius:4px; border:1px solid rgba(0,33,255,0.15);">
+                <div style="margin-top:0.35rem; font-family:var(--font-mono); font-size:0.75rem; color:var(--finch-blue); background:var(--bg-ice); padding:0.4rem 0.75rem; border-radius:4px; border:1px solid rgba(0,33,255,0.15); overflow-wrap:anywhere;">
                   ${serverUrl}/api/integrations/shopify/webhook
                 </div>
               </div>
@@ -868,10 +905,10 @@ const app = {
 
           <!-- Connection Keys & Direct DB Explanation -->
           <div style="background:var(--bg-surface); border:1px solid var(--border-color); border-radius:8px; padding:1.25rem; margin-top:1.5rem;">
-            <div style="font-weight:700; font-size:0.88rem; color:var(--text-primary); margin-bottom:0.75rem;">
-              🔑 Connection Keys & Database Direct Query Routing
+            <div style="font-weight:700; font-size:0.88rem; color:var(--text-primary); margin-bottom:0.75rem; display:inline-flex; align-items:center; gap:7px;">
+              ${this.svgIcon('key')} Connection Keys &amp; Database Direct Query Routing
             </div>
-            <div style="display:grid; grid-template-columns: repeat(3, 1fr); gap:1rem; font-size:0.8rem;">
+            <div class="conn-keys-grid">
               <div>
                 <span style="color:var(--text-muted); display:block;">Bot ID:</span>
                 <code style="color:var(--finch-blue);">${bot.id}</code>
@@ -892,8 +929,8 @@ const app = {
       container.innerHTML = `
         <div style="background:var(--bg-card); border:1px solid var(--border-color); border-radius:var(--radius-md); padding:1.75rem; margin-bottom:1.5rem;">
           <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:1rem; flex-wrap:wrap; gap:0.5rem;">
-            <div style="font-weight:700; font-size:1.05rem; color:var(--text-primary);">🌐 WordPress / WooCommerce Integration</div>
-            <span class="brand-badge">🟢 WooCommerce Webhook Sync Active</span>
+            <div style="font-weight:700; font-size:1.05rem; color:var(--text-primary); display:inline-flex; align-items:center; gap:8px;">${this.svgIcon('globe')} WordPress / WooCommerce Integration</div>
+            <span class="brand-badge">WooCommerce Webhook Sync Active</span>
           </div>
 
           <p style="font-size:0.86rem; color:var(--text-secondary); line-height:1.6; margin-bottom:1.5rem;">
@@ -904,10 +941,10 @@ const app = {
           <div class="wp-plugin-card">
             <div class="wp-plugin-card-header">
               <div style="display:flex; align-items:center; gap:14px;">
-                <div class="wp-plugin-icon">🔌</div>
+                <div class="wp-plugin-icon">${this.svgIcon('plug')}</div>
                 <div>
-                  <div style="font-weight:800; font-size:1.1rem; color:var(--text-primary);">MindChat WordPress & WooCommerce Plugin</div>
-                  <div style="font-size:0.8rem; color:var(--text-secondary); margin-top:2px;">Pre-configured for "${this.escapeHtml(bot.name)}" (ID: <code>${bot.id}</code>) • Zero Coding Needed</div>
+                  <div style="font-weight:800; font-size:1.1rem; color:var(--text-primary);">MindChat WordPress &amp; WooCommerce Plugin</div>
+                  <div style="font-size:0.8rem; color:var(--text-secondary); margin-top:2px;">Pre-configured for "${this.escapeHtml(bot.name)}" (ID: <code>${bot.id}</code>) &bull; Zero Coding Needed</div>
                 </div>
               </div>
               <a href="/downloads/mindchat-wordpress.zip" download="mindchat-wordpress.zip" class="btn-pill btn-pill-primary" style="white-space:nowrap; text-decoration:none;">
@@ -980,17 +1017,17 @@ add_action('wp_footer', function() {
 
           <!-- Connection Keys -->
           <div style="background:var(--bg-surface); border:1px solid var(--border-color); border-radius:8px; padding:1.25rem; margin-top:1.5rem;">
-            <div style="font-weight:700; font-size:0.88rem; color:var(--text-primary); margin-bottom:0.75rem;">
-              🔑 Connection Keys & Database Sync Details
+            <div style="font-weight:700; font-size:0.88rem; color:var(--text-primary); margin-bottom:0.75rem; display:inline-flex; align-items:center; gap:7px;">
+              ${this.svgIcon('key')} Connection Keys &amp; Database Sync Details
             </div>
-            <div style="display:grid; grid-template-columns: repeat(3, 1fr); gap:1rem; font-size:0.8rem;">
+            <div class="conn-keys-grid">
               <div>
                 <span style="color:var(--text-muted); display:block;">Bot ID:</span>
                 <code style="color:var(--finch-blue);">${bot.id}</code>
               </div>
               <div>
                 <span style="color:var(--text-muted); display:block;">WooCommerce Orders:</span>
-                <span style="color:var(--text-primary); font-weight:600;">Direct Webhook & DB Hook</span>
+                <span style="color:var(--text-primary); font-weight:600;">Direct Webhook &amp; DB Hook</span>
               </div>
               <div>
                 <span style="color:var(--text-muted); display:block;">Product Catalog:</span>
@@ -1005,8 +1042,8 @@ add_action('wp_footer', function() {
       container.innerHTML = `
         <div style="background:var(--bg-card); border:1px solid var(--border-color); border-radius:var(--radius-md); padding:1.75rem; margin-bottom:1.5rem;">
           <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:1rem; flex-wrap:wrap; gap:0.5rem;">
-            <div style="font-weight:700; font-size:1.05rem; color:var(--text-primary);">💻 Custom Website & Database Access</div>
-            <span class="brand-badge">🟢 Direct DB Queries Enabled</span>
+            <div style="font-weight:700; font-size:1.05rem; color:var(--text-primary); display:inline-flex; align-items:center; gap:8px;">${this.svgIcon('code')} Custom Website &amp; Database Access</div>
+            <span class="brand-badge">Direct DB Queries Enabled</span>
           </div>
 
           <p style="font-size:0.86rem; color:var(--text-secondary); line-height:1.6; margin-bottom:1.5rem;">
@@ -1014,25 +1051,25 @@ add_action('wp_footer', function() {
           </p>
 
           <!-- Database Configuration Cards -->
-          <div style="display:grid; grid-template-columns: repeat(3, 1fr); gap:1rem; margin-bottom:1.5rem;">
-            <div style="background:var(--bg-surface); border:1px solid var(--border-color); border-radius:6px; padding:0.85rem;">
+          <div class="conn-keys-grid" style="margin-bottom:1.5rem;">
+            <div style="background:var(--bg-surface); border:1px solid var(--border-color); border-radius:6px; padding:0.85rem; min-width:0;">
               <div style="font-size:0.75rem; color:var(--text-muted);">Database Type</div>
               <div style="font-weight:700; color:var(--text-primary); font-size:0.9rem; margin-top:2px;">${this.escapeHtml(dbConfig.db_type || 'Custom PostgreSQL / MySQL')}</div>
             </div>
-            <div style="background:var(--bg-surface); border:1px solid var(--border-color); border-radius:6px; padding:0.85rem;">
+            <div style="background:var(--bg-surface); border:1px solid var(--border-color); border-radius:6px; padding:0.85rem; min-width:0;">
               <div style="font-size:0.75rem; color:var(--text-muted);">Database Endpoint</div>
-              <div style="font-weight:700; color:var(--text-primary); font-size:0.9rem; margin-top:2px;">${this.escapeHtml(dbConfig.endpoint || serverUrl + '/api/database')}</div>
+              <div style="font-weight:700; color:var(--text-primary); font-size:0.9rem; margin-top:2px; overflow-wrap:anywhere;">${this.escapeHtml(dbConfig.endpoint || serverUrl + '/api/database')}</div>
             </div>
-            <div style="background:var(--bg-surface); border:1px solid var(--border-color); border-radius:6px; padding:0.85rem;">
+            <div style="background:var(--bg-surface); border:1px solid var(--border-color); border-radius:6px; padding:0.85rem; min-width:0;">
               <div style="font-size:0.75rem; color:var(--text-muted);">Access Token</div>
-              <div style="font-weight:700; color:var(--text-primary); font-size:0.9rem; margin-top:2px; font-family:var(--font-mono);">${this.escapeHtml(dbConfig.api_key || 'rm_live_key_' + bot.id.substring(0, 8))}</div>
+              <div style="font-weight:700; color:var(--text-primary); font-size:0.9rem; margin-top:2px; font-family:var(--font-mono); overflow-wrap:anywhere;">${this.escapeHtml(dbConfig.api_key || 'rm_live_key_' + bot.id.substring(0, 8))}</div>
             </div>
           </div>
 
           <!-- Step-by-Step Instructions -->
           <div style="margin-bottom:1.5rem;">
-            <div style="font-weight:700; font-size:0.92rem; color:var(--text-primary); margin-bottom:0.75rem;">
-              📋 Step-by-Step Option 1: Universal HTML Script Embed
+            <div style="font-weight:700; font-size:0.92rem; color:var(--text-primary); margin-bottom:0.75rem; display:inline-flex; align-items:center; gap:7px;">
+              ${this.svgIcon('clipboard')} Step-by-Step Option 1: Universal HTML Script Embed
             </div>
             <div class="instruction-step">
               <div class="step-num-badge">1</div>
@@ -1053,8 +1090,8 @@ add_action('wp_footer', function() {
   async&gt;&lt;/script&gt;</div>
 
           <div style="margin:2rem 0 0.75rem;">
-            <div style="font-weight:700; font-size:0.92rem; color:var(--text-primary); margin-bottom:0.75rem;">
-              📋 Step-by-Step Option 2: Direct REST API Access
+            <div style="font-weight:700; font-size:0.92rem; color:var(--text-primary); margin-bottom:0.75rem; display:inline-flex; align-items:center; gap:7px;">
+              ${this.svgIcon('clipboard')} Step-by-Step Option 2: Direct REST API Access
             </div>
             <div class="instruction-step">
               <div class="step-num-badge">2</div>
@@ -1105,22 +1142,22 @@ add_action('wp_footer', function() {
       <div class="ui-gen-card" id="ui-api-gen-card">
         <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.75rem;">
           <div>
-            <div style="font-weight:800; font-size:1.12rem; color:var(--text-primary);">
-              🎨 Complete Bot UI + Live API Code Generator
+            <div style="font-weight:800; font-size:1.12rem; color:var(--text-primary); display:inline-flex; align-items:center; gap:8px;">
+              ${this.svgIcon('sparkles')} Complete Bot UI + Live API Code Generator
             </div>
             <div style="font-size:0.84rem; color:var(--text-secondary); margin-top:2px;">
               Generates both the ready-to-use <strong>Chat Widget UI</strong> and live <strong>Bot API connection</strong> (<code>${bot.id}</code>) for Shopify, WordPress, React, or any HTML website.
             </div>
           </div>
           <div style="display:flex; gap:0.5rem; flex-wrap:wrap;">
-            <button type="button" class="btn-pill btn-pill-secondary" style="font-size:0.78rem; padding:0.45rem 0.9rem;" onclick="app.openHostedUiPreview()">
-              🌐 Open Live Hosted Preview
+            <button type="button" class="btn-pill btn-pill-secondary" style="font-size:0.78rem; padding:0.45rem 0.9rem; display:inline-flex; align-items:center; gap:6px;" onclick="app.openHostedUiPreview()">
+              ${this.svgIcon('globe')} Open Live Hosted Preview
             </button>
-            <button type="button" class="btn-pill btn-pill-secondary" style="font-size:0.78rem; padding:0.45rem 0.9rem;" onclick="app.downloadUiHtmlFile()">
-              ⬇️ Download UI + API (.html)
+            <button type="button" class="btn-pill btn-pill-secondary" style="font-size:0.78rem; padding:0.45rem 0.9rem; display:inline-flex; align-items:center; gap:6px;" onclick="app.downloadUiHtmlFile()">
+              ${this.svgIcon('download')} Download UI + API (.html)
             </button>
-            <button type="button" class="btn-pill btn-pill-primary" style="font-size:0.78rem; padding:0.45rem 0.95rem;" onclick="app.copyCode('ui-gen-code-output')">
-              📋 Copy UI + API Code
+            <button type="button" class="btn-pill btn-pill-primary" style="font-size:0.78rem; padding:0.45rem 0.95rem; display:inline-flex; align-items:center; gap:6px;" onclick="app.copyCode('ui-gen-code-output')">
+              ${this.svgIcon('copy')} Copy UI + API Code
             </button>
           </div>
         </div>
@@ -1297,7 +1334,7 @@ add_action('wp_footer', function() {
       const data = await res.json();
       const bDiv = document.createElement('div');
       bDiv.className = 'ui-preview-msg bot';
-      bDiv.innerHTML = String(data.reply || '').replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>').replace(/\n/g, '<br>');
+      bDiv.innerHTML = this.formatBotHtml(data.reply);
       body.appendChild(bDiv);
       body.scrollTop = body.scrollHeight;
       this.handleWidgetChatResponse({ botId, message: msg, customer: { email: 'preview@store.com' }, response: data });
@@ -1460,32 +1497,34 @@ add_action('wp_footer', function() {
       `<!-- MindChat Complete Standalone UI + Bot API (${botId}) -->`,
       `<style>`,
       `  #mc-root { position:fixed; bottom:24px; ${side}:24px; z-index:999999; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; }`,
-      `  #mc-btn { width:58px; height:58px; border-radius:50%; border:2px solid #fff; background:${color}; color:#fff; font-size:24px; cursor:pointer; box-shadow:0 10px 28px rgba(0,33,255,0.35); display:flex; align-items:center; justify-content:center; }`,
+      `  #mc-btn { width:58px; height:58px; border-radius:50%; border:2px solid #fff; background:${color}; color:#fff; cursor:pointer; box-shadow:0 10px 28px rgba(0,33,255,0.35); display:flex; align-items:center; justify-content:center; padding:0; }`,
       `  #mc-box { display:none; position:absolute; bottom:74px; ${side}:0; width:370px; max-width:calc(100vw - 32px); height:520px; max-height:calc(100vh - 110px); background:#fff; border:1px solid #e5e7eb; border-radius:18px; box-shadow:0 20px 55px rgba(0,0,0,0.14); flex-direction:column; overflow:hidden; }`,
       `  #mc-box.mc-open { display:flex; }`,
       `  .mc-head { padding:14px 16px; background:#f8fafc; border-bottom:1px solid #e2e8f0; display:flex; justify-content:space-between; align-items:center; }`,
       `  .mc-body { flex:1; padding:14px; overflow-y:auto; display:flex; flex-direction:column; gap:10px; background:#fff; }`,
-      `  .mc-msg { padding:10px 13px; border-radius:14px; max-width:85%; font-size:13px; line-height:1.45; word-break:break-word; }`,
+      `  .mc-msg { padding:10px 13px; border-radius:14px; max-width:85%; font-size:13px; line-height:1.5; overflow-wrap:anywhere; }`,
+      `  .mc-msg code { background:rgba(0,33,255,0.08); color:${color}; padding:1px 5px; border-radius:4px; font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:0.9em; }`,
       `  .mc-bot { background:#f1f5f9; color:#101820; align-self:flex-start; border-bottom-left-radius:4px; }`,
       `  .mc-user { background:${color}; color:#fff; align-self:flex-end; border-bottom-right-radius:4px; }`,
       `  .mc-qrs { display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; }`,
-      `  .mc-qr { font-size:11px; padding:5px 10px; border-radius:14px; border:1px solid #cbd5e1; background:#fff; color:#101820; cursor:pointer; }`,
-      `  .mc-foot { padding:10px 12px; background:#f8fafc; border-top:1px solid #e2e8f0; display:flex; gap:8px; }`,
-      `  #mc-in { flex:1; padding:9px 13px; border:1px solid #cbd5e1; border-radius:20px; font-size:13px; outline:none; color:#101820; background:#fff; }`,
-      `  #mc-send { background:${color}; color:#fff; border:none; border-radius:20px; padding:9px 16px; font-weight:700; font-size:12px; cursor:pointer; }`,
+      `  .mc-qr { font-size:11px; padding:5px 10px; border-radius:14px; border:1px solid #cbd5e1; background:#fff; color:#101820; cursor:pointer; font-weight:600; }`,
+      `  .mc-foot { padding:10px 12px; background:#f8fafc; border-top:1px solid #e2e8f0; display:flex; gap:8px; align-items:center; }`,
+      `  #mc-in { flex:1; min-width:0; padding:9px 13px; border:1px solid #cbd5e1; border-radius:20px; font-size:13px; outline:none; color:#101820; background:#fff; }`,
+      `  #mc-send { background:${color}; color:#fff; border:none; border-radius:20px; padding:9px 16px; font-weight:700; font-size:12px; cursor:pointer; display:inline-flex; align-items:center; gap:5px; }`,
+      `  @media (max-width: 480px) { #mc-root { bottom:12px; ${side}:12px; } #mc-btn { width:50px; height:50px; } #mc-box { position:fixed; bottom:74px; left:12px; right:12px; width:auto; max-width:none; height:min(500px, calc(100vh - 96px)); max-height:calc(100vh - 96px); border-radius:16px; } }`,
       `</style>`,
       `<div id="mc-root">`,
       `  <div id="mc-box">`,
       `    <div class="mc-head">`,
-      `      <div><strong style="font-size:14px;color:#101820;">${title}</strong><div style="font-size:11px;color:#059669;font-weight:600;">● Live Database Support</div></div>`,
-      `      <button type="button" id="mc-close" style="background:none;border:none;font-size:20px;color:#64748b;cursor:pointer;">&times;</button>`,
+      `      <div><strong style="font-size:14px;color:#101820;">${title}</strong><div style="font-size:11px;color:#059669;font-weight:600;">Live Database Support</div></div>`,
+      `      <button type="button" id="mc-close" aria-label="Close chat" style="background:none;border:none;font-size:20px;color:#64748b;cursor:pointer;line-height:1;">&times;</button>`,
       `    </div>`,
       `    <div class="mc-body" id="mc-msgs">`,
       `      <div class="mc-msg mc-bot">${greeting}`,
       `        <div class="mc-qrs">`,
-      `          <button type="button" class="mc-qr" onclick="mcSend('Where is order #1042?')">📦 Track #1042</button>`,
-      `          <button type="button" class="mc-qr" onclick="mcSend('Return Policy')">🔄 Returns</button>`,
-      `          <button type="button" class="mc-qr" onclick="mcSend('Active promo codes')">🎉 Promos</button>`,
+      `          <button type="button" class="mc-qr" onclick="mcSend('Where is order #1042?')">Track #1042</button>`,
+      `          <button type="button" class="mc-qr" onclick="mcSend('Return Policy')">Returns</button>`,
+      `          <button type="button" class="mc-qr" onclick="mcSend('Active promo codes')">Promos</button>`,
       `        </div>`,
       `      </div>`,
       `    </div>`,
@@ -1494,7 +1533,7 @@ add_action('wp_footer', function() {
       `      <button type="button" id="mc-send">Send</button>`,
       `    </div>`,
       `  </div>`,
-      `  <button type="button" id="mc-btn" title="Open Chat">💬</button>`,
+      `  <button type="button" id="mc-btn" title="Open Chat" aria-label="Open Chat"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg></button>`,
       `</div>`,
       `<script>`,
       `(function() {`,
@@ -1504,10 +1543,12 @@ add_action('wp_footer', function() {
       `  var box = document.getElementById('mc-box'), msgs = document.getElementById('mc-msgs'), inp = document.getElementById('mc-in');`,
       `  document.getElementById('mc-btn').onclick = function() { box.classList.toggle('mc-open'); };`,
       `  document.getElementById('mc-close').onclick = function() { box.classList.remove('mc-open'); };`,
+      `  function esc(s) { return String(s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }`,
+      `  function fmt(s) { return esc(s).replace(/\`([^\`]+)\`/g, '<code>$1</code>').replace(/\\*\\*(.*?)\\*\\*/g, '<strong>$1</strong>').replace(/\\*(.*?)\\*/g, '<em>$1</em>').replace(/\\n/g, '<br>'); }`,
       `  function addMsg(role, text, qrs) {`,
       `    var d = document.createElement('div');`,
       `    d.className = 'mc-msg ' + (role === 'user' ? 'mc-user' : 'mc-bot');`,
-      `    d.innerHTML = String(text || '').replace(/\\*\\*(.*?)\\*\\*/g, '<strong>$1</strong>').replace(/\\n/g, '<br>');`,
+      `    d.innerHTML = fmt(text);`,
       `    if (qrs && qrs.length) {`,
       `      var row = document.createElement('div'); row.className = 'mc-qrs';`,
       `      qrs.forEach(function(q) { var b = document.createElement('button'); b.type='button'; b.className='mc-qr'; b.textContent=q; b.onclick=function(){ window.mcSend(q); }; row.appendChild(b); });`,
@@ -2072,17 +2113,17 @@ print("SQL Ran:", data['dbQuery'])`;
       gridEl.innerHTML = `
         <div style="background:var(--bg-card); border:1px solid var(--border-color); border-radius:10px; padding:1.25rem; box-shadow:var(--shadow-sm);">
           <div style="font-size:0.75rem; color:var(--text-muted); text-transform:uppercase;">Sub-50ms Lookups</div>
-          <div style="font-size:1.8rem; font-weight:800; color:var(--text-primary); margin:0.4rem 0;">41ms</div>
+          <div class="tabular-nums" style="font-size:1.8rem; font-weight:800; color:var(--text-primary); margin:0.4rem 0;">41ms</div>
           <div style="font-size:0.78rem; color:var(--accent-green);">Instant order retrieval from database</div>
         </div>
         <div style="background:var(--bg-card); border:1px solid var(--border-color); border-radius:10px; padding:1.25rem; box-shadow:var(--shadow-sm);">
           <div style="font-size:0.75rem; color:var(--text-muted); text-transform:uppercase;">AI Hallucinations</div>
-          <div style="font-size:1.8rem; font-weight:800; color:var(--accent-blue); margin:0.4rem 0;">0.0%</div>
+          <div class="tabular-nums" style="font-size:1.8rem; font-weight:800; color:var(--accent-blue); margin:0.4rem 0;">0.0%</div>
           <div style="font-size:0.78rem; color:var(--text-secondary);">100% verified against store records</div>
         </div>
         <div style="background:var(--bg-card); border:1px solid var(--border-color); border-radius:10px; padding:1.25rem; box-shadow:var(--shadow-sm);">
           <div style="font-size:0.75rem; color:var(--text-muted); text-transform:uppercase;">Live Automations</div>
-          <div style="font-size:1.8rem; font-weight:800; color:var(--text-primary); margin:0.4rem 0;">99.2%</div>
+          <div class="tabular-nums" style="font-size:1.8rem; font-weight:800; color:var(--text-primary); margin:0.4rem 0;">99.2%</div>
           <div style="font-size:0.78rem; color:var(--accent-green);">Orders, inventory, coupons & returns</div>
         </div>
       `;
