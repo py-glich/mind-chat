@@ -1233,7 +1233,7 @@ const app = {
               <div class="step-num-badge">5</div>
               <div class="step-content">
                 <strong>Real-Time Order & Inventory Sync:</strong> In Shopify Admin, navigate to <strong>Settings → Notifications → Webhooks</strong>. Click <strong>Create webhook</strong>, select Event: <code>orders/create</code>, and paste your webhook endpoint URL:
-                <div style="margin-top:0.35rem; font-family:var(--font-mono); font-size:0.75rem; color:var(--finch-blue); background:var(--bg-ice); padding:0.4rem 0.75rem; border-radius:4px; border:1px solid rgba(0,33,255,0.15); overflow-wrap:anywhere;">
+                <div style="margin-top:0.35rem; font-family:var(--font-mono); font-size:0.75rem; color:var(--finch-blue); background:var(--bg-ice); padding:0.4rem 0.75rem; border-radius:4px; border:1px solid rgba(0,33,255,0.15); overflow-wrap:anywhere; word-break:break-all; max-width:100%; box-sizing:border-box;">
                   ${serverUrl}/api/integrations/shopify/webhook
                 </div>
               </div>
@@ -1337,7 +1337,7 @@ const app = {
               <div class="step-num-badge">5</div>
               <div class="step-content">
                 <strong>WooCommerce Database Webhook Sync:</strong> In WP-Admin, navigate to <strong>WooCommerce → Settings → Advanced → Webhooks</strong>. Click <strong>Add webhook</strong>, set Status: <code>Active</code>, Topic: <code>Order created</code>, and Delivery URL:
-                <div style="margin-top:0.35rem; font-family:var(--font-mono); font-size:0.75rem; color:var(--finch-blue); background:var(--bg-ice); padding:0.4rem 0.75rem; border-radius:4px; border:1px solid rgba(0,33,255,0.15);">
+                <div style="margin-top:0.35rem; font-family:var(--font-mono); font-size:0.75rem; color:var(--finch-blue); background:var(--bg-ice); padding:0.4rem 0.75rem; border-radius:4px; border:1px solid rgba(0,33,255,0.15); overflow-wrap:anywhere; word-break:break-all; max-width:100%; box-sizing:border-box;">
                   ${serverUrl}/api/integrations/woocommerce/webhook
                 </div>
               </div>

@@ -1695,6 +1695,22 @@ a {
   box-shadow: 0 2px 8px rgba(0, 33, 255, 0.3);
 }
 
+.step-content {
+  flex: 1;
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.step-content code,
+.step-content div {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  word-break: break-all;
+  box-sizing: border-box;
+}
+
 /* WordPress Official Plugin Download Box */
 .wp-plugin-card {
   background: var(--bg-card);
@@ -1731,6 +1747,11 @@ a {
 }
 
 .wp-copy-code {
+  display: inline-block;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  word-break: break-all;
+  box-sizing: border-box;
   background: var(--bg-ice);
   color: var(--finch-blue);
   padding: 0.2rem 0.5rem;
@@ -2091,6 +2112,8 @@ input:checked + .toggle-slider:before { transform: translateX(16px); }
   .bots-grid { grid-template-columns: 1fr; gap: 1rem; }
   .bot-stack-card { padding: 1.25rem; }
   .bot-detail-wrapper { padding: 1.5rem 1rem 3rem; }
+  .bot-detail-tab-pane, #detail-integration-content { min-width: 0; max-width: 100%; }
+  #detail-integration-content > div { padding: 1.15rem !important; }
   .bot-detail-header { flex-direction: column; align-items: stretch; gap: 1rem; }
   .bot-detail-tabs-bar { overflow-x: auto; white-space: nowrap; -webkit-overflow-scrolling: touch; padding-bottom: 0.35rem; }
   .bot-detail-tab-btn { padding: 0.65rem 0.85rem; font-size: 0.82rem; }
