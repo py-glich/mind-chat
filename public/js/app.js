@@ -20,6 +20,7 @@ const app = {
   activeApiLang: 'curl',
 
   init() {
+    this.importSyncHashIfPresent();
     this.checkAuth();
     this.loadBots();
     this.loadRules();
@@ -31,6 +32,64 @@ const app = {
     window.addEventListener('rulemind:chat-response', (e) => {
       this.handleWidgetChatResponse(e.detail);
     });
+  },
+
+  getUserEmail() {
+    return String((this.currentUser && this.currentUser.email) || '').trim().toLowerCase();
+  },
+
+  importSyncHashIfPresent() {
+    try {
+      const h = window.location.hash || '';
+      if (!h.startsWith('#sync=')) return;
+      const encoded = h.slice(6);
+      if (!encoded) return;
+      const json = decodeURIComponent(escape(atob(encoded)));
+      const payload = JSON.parse(json);
+      if (payload && payload.user && payload.user.email) {
+        payload.user.email = String(payload.user.email).trim().toLowerCase();
+        localStorage.setItem('rulemind_user', JSON.stringify(payload.user));
+        this.currentUser = payload.user;
+      }
+      if (payload && Array.isArray(payload.bots) && payload.bots.length) {
+        const existing = JSON.parse(localStorage.getItem('rulemind_custom_bots') || '[]');
+        const map = new Map();
+        existing.forEach(b => { if (b && b.id) map.set(b.id, b); });
+        payload.bots.forEach(b => {
+          if (b && b.id) {
+            map.set(b.id, map.has(b.id) ? this.mergeBotRecords(map.get(b.id), b) : b);
+            fetch(`/api/bots/${b.id}/hydrate`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json', 'x-user-email': b.owner_email || this.getUserEmail() },
+              body: JSON.stringify(b)
+            }).catch(() => {});
+          }
+        });
+        localStorage.setItem('rulemind_custom_bots', JSON.stringify(Array.from(map.values())));
+      }
+      history.replaceState(null, '', window.location.pathname + window.location.search);
+    } catch (e) {
+      console.error('Sync import error:', e);
+    }
+  },
+
+  copyAccountSyncLink() {
+    const email = this.getUserEmail();
+    const botsToSync = (this.bots || []).filter(b => b && b.id && (!b.owner_email || b.owner_email.toLowerCase() === email));
+    const payload = { user: this.currentUser, bots: botsToSync };
+    try {
+      const encoded = btoa(unescape(encodeURIComponent(JSON.stringify(payload))));
+      const link = `${window.location.origin}/#sync=${encoded}`;
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(link).then(() => {
+          alert('Cross-device sync link copied! Open that link on your laptop or another browser to import all bots for "' + (email || 'your account') + '".');
+        }).catch(() => { prompt('Copy this link and open it on your other device:', link); });
+      } else {
+        prompt('Copy this link and open it on your other device:', link);
+      }
+    } catch (e) {
+      alert('Could not create sync link.');
+    }
   },
 
   // -------------------------------------------------------------
@@ -82,11 +141,11 @@ const app = {
     e.preventDefault();
     let email, name;
     if (mode === 'login') {
-      email = document.getElementById('login-email').value;
+      email = document.getElementById('login-email').value.trim().toLowerCase();
       name = email.split('@')[0];
     } else {
-      name = document.getElementById('signup-name').value;
-      email = document.getElementById('signup-email').value;
+      name = document.getElementById('signup-name').value.trim();
+      email = document.getElementById('signup-email').value.trim().toLowerCase();
     }
 
     try {
@@ -98,6 +157,8 @@ const app = {
       const data = await res.json();
       if (data.success) {
         this.currentUser = data.user;
+        this.bots = [];
+        this.currentDetailBotId = null;
         localStorage.setItem('rulemind_user', JSON.stringify(this.currentUser));
         this.updateNavUser();
         this.closeAuthModal();
@@ -114,6 +175,8 @@ const app = {
       email: 'merchant@apex-gear.store',
       token: 'demo-token-123'
     };
+    this.bots = [];
+    this.currentDetailBotId = null;
     localStorage.setItem('rulemind_user', JSON.stringify(this.currentUser));
     this.updateNavUser();
     this.closeAuthModal();
@@ -122,6 +185,8 @@ const app = {
 
   logout() {
     this.currentUser = null;
+    this.bots = [];
+    this.currentDetailBotId = null;
     localStorage.removeItem('rulemind_user');
     this.updateNavUser();
     this.showLanding();
@@ -218,12 +283,14 @@ const app = {
   syncBotToLocalStorage(bot) {
     if (!bot || !bot.id) return;
     try {
+      const ownerEmail = String(bot.owner_email || this.getUserEmail() || '').trim().toLowerCase();
+      const tagged = ownerEmail ? { ...bot, owner_email: ownerEmail } : { ...bot };
       const localBots = JSON.parse(localStorage.getItem('rulemind_custom_bots') || '[]');
-      const idx = localBots.findIndex(b => b && b.id === bot.id);
+      const idx = localBots.findIndex(b => b && b.id === tagged.id);
       if (idx >= 0) {
-        localBots[idx] = bot;
+        localBots[idx] = tagged;
       } else {
-        localBots.unshift(bot);
+        localBots.unshift(tagged);
       }
       localStorage.setItem('rulemind_custom_bots', JSON.stringify(localBots));
     } catch (e) {}
@@ -281,21 +348,82 @@ const app = {
     }
   },
 
+  renderCloudSyncBanner(persistence) {
+    const banner = document.getElementById('cloud-sync-banner');
+    if (!banner) return;
+    const email = this.getUserEmail();
+    if (!persistence) {
+      banner.style.display = 'none';
+      return;
+    }
+
+    if (persistence.persistent) {
+      banner.style.display = 'block';
+      banner.innerHTML = `
+        <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:0.75rem; padding:0.75rem 1rem; border-radius:10px; background:#ecfdf5; border:1px solid #a7f3d0; font-size:0.82rem; color:#065f46;">
+          <div style="display:flex; align-items:center; gap:8px;">
+            ${this.svgIcon('check')}
+            <span><strong>Cross-Device Cloud Sync Active</strong> &bull; Bots for <strong>${this.escapeHtml(email || 'your ID')}</strong> sync automatically across phone, laptop &amp; all browsers.</span>
+          </div>
+        </div>
+      `;
+      return;
+    }
+
+    banner.style.display = 'block';
+    banner.innerHTML = `
+      <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:0.75rem; padding:0.9rem 1.1rem; border-radius:10px; background:#fffbeb; border:1px solid #fde68a; font-size:0.82rem; color:#92400e;">
+        <div style="flex:1; min-width:240px;">
+          <div style="font-weight:700; color:#78350f;">Temporary Serverless Storage Active &mdash; Connect Upstash Redis for Auto Phone-to-Laptop Sync</div>
+          <div style="margin-top:2px; line-height:1.45;">
+            Without a cloud database in Vercel Storage (<code>KV_REST_API_URL</code> / <code>UPSTASH_REDIS_REST_URL</code>), newly created bots stay only on this device unless transferred. Use <strong>Copy Sync Link</strong> to open your bots on your laptop right now, or connect Upstash Redis in Vercel Storage once for instant automatic sync across every device signed in as <strong>${this.escapeHtml(email || 'your ID')}</strong>.
+          </div>
+        </div>
+        <button type="button" class="btn-pill btn-pill-primary" style="font-size:0.78rem; padding:0.45rem 0.9rem; display:inline-flex; align-items:center; gap:6px;" onclick="app.copyAccountSyncLink()">
+          ${this.svgIcon('copy')} Copy Sync Link for Laptop
+        </button>
+      </div>
+    `;
+  },
+
   async loadBots() {
+    const email = this.getUserEmail();
     try {
-      const res = await fetch('/api/bots');
+      const qs = email ? `?ownerEmail=${encodeURIComponent(email)}` : '';
+      const res = await fetch(`/api/bots${qs}`, {
+        headers: email ? { 'x-user-email': email } : {}
+      });
       const data = await res.json();
       const serverBots = data.bots || [];
+      this.persistenceInfo = data.persistence || null;
+      this.renderCloudSyncBanner(this.persistenceInfo);
 
-      // Load client-persisted bots
+      // Load client-persisted bots belonging to this ID (or starter/unowned legacy bots)
       let localBots = [];
       try {
-        localBots = JSON.parse(localStorage.getItem('rulemind_custom_bots') || '[]');
+        localBots = JSON.parse(localStorage.getItem('rulemind_custom_bots') || '[]')
+          .filter(b => b && b.id && (!email || !b.owner_email || String(b.owner_email).trim().toLowerCase() === email));
       } catch (err) {}
 
-      // Merge memory (this.bots) + localStorage + serverBots so NO unanswered/restock items get wiped
+      // Push any client bots missing on the current server instance up to server
+      const serverIds = new Set(serverBots.map(b => b.id));
+      localBots.forEach(lb => {
+        if (!serverIds.has(lb.id)) {
+          fetch(`/api/bots/${lb.id}/hydrate`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', ...(email ? { 'x-user-email': email } : {}) },
+            body: JSON.stringify({ ...lb, owner_email: lb.owner_email || email })
+          }).catch(() => {});
+        }
+      });
+
+      // Merge memory (this.bots) + scoped localStorage + serverBots
       const map = new Map();
-      (this.bots || []).forEach(b => { if (b && b.id) map.set(b.id, b); });
+      (this.bots || []).forEach(b => {
+        if (b && b.id && (!email || !b.owner_email || String(b.owner_email).trim().toLowerCase() === email)) {
+          map.set(b.id, b);
+        }
+      });
       localBots.forEach(b => {
         if (b && b.id) {
           map.set(b.id, map.has(b.id) ? this.mergeBotRecords(map.get(b.id), b) : b);
@@ -307,7 +435,7 @@ const app = {
         }
       });
 
-      this.bots = Array.from(map.values());
+      this.bots = Array.from(map.values()).sort((a, b) => new Date(b.created_at || 0) - new Date(a.created_at || 0));
 
       // Keep active widget synced to persisted active bot ID if available
       try {
@@ -326,7 +454,8 @@ const app = {
       console.error('Error loading bots:', e);
       let localBots = [];
       try {
-        localBots = JSON.parse(localStorage.getItem('rulemind_custom_bots') || '[]');
+        localBots = JSON.parse(localStorage.getItem('rulemind_custom_bots') || '[]')
+          .filter(b => b && b.id && (!email || !b.owner_email || String(b.owner_email).trim().toLowerCase() === email));
       } catch (err) {}
       if (localBots.length > 0) {
         this.bots = localBots;
@@ -1931,10 +2060,15 @@ add_action('wp_footer', function() {
     }
 
     try {
+      const ownerEmail = this.getUserEmail();
       const res = await fetch('/api/bots', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          ...(ownerEmail ? { 'x-user-email': ownerEmail } : {})
+        },
         body: JSON.stringify({
+          owner_email: ownerEmail,
           name: this.wizardData.botName || 'Apex Minimalist Assistant',
           store_type: this.wizardData.platform || 'Shopify',
           purpose: this.wizardData.botPurpose || 'Order Tracking, Stock Check & Customer Service',
@@ -1947,14 +2081,10 @@ add_action('wp_footer', function() {
 
       const data = await res.json();
       if (data.success && data.bot) {
-        const createdBot = data.bot;
+        const createdBot = { ...data.bot, owner_email: data.bot.owner_email || ownerEmail };
 
-        // Persist immediately in localStorage so it NEVER disappears
-        try {
-          const localBots = JSON.parse(localStorage.getItem('rulemind_custom_bots') || '[]');
-          localBots.unshift(createdBot);
-          localStorage.setItem('rulemind_custom_bots', JSON.stringify(localBots));
-        } catch (e) {}
+        // Persist immediately in localStorage scoped to this owner ID
+        this.syncBotToLocalStorage(createdBot);
 
         // Add to active state & set widget to test this bot
         this.activeBotId = createdBot.id;

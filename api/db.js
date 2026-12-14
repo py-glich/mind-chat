@@ -500,57 +500,233 @@ const INITIAL_DATA = {
   ]
 };
 
-// Load or initialize DB with in-memory caching + mtime invalidation + optional Vercel KV / Upstash Redis REST sync
+// Load or initialize DB with in-memory caching + mtime invalidation + multi-provider cloud persistence sync
 let memoryCache = null;
 let memoryCacheMtime = 0;
 let isDirtyRemote = false;
 
-function getKvConfig() {
-  const url = process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL || '';
-  const token = process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN || '';
-  return (url && token) ? { url: url.replace(/\/$/, ''), token } : null;
+function normalizeEmail(email) {
+  return String(email || '').trim().toLowerCase();
+}
+
+function getRemoteConfig() {
+  // 1. Direct / standard Vercel KV or Upstash Redis REST env vars
+  let kvUrl = process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL || '';
+  let kvToken = process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN || '';
+
+  // 2. Scan custom-prefixed Vercel Marketplace Redis / KV env vars (e.g. MINDCHAT_KV_REST_API_URL / *_REDIS_REST_URL)
+  if (!kvUrl || !kvToken) {
+    const keys = Object.keys(process.env);
+    for (const k of keys) {
+      if ((k.endsWith('_REDIS_REST_URL') || k.endsWith('_KV_REST_API_URL')) && process.env[k]) {
+        const prefix = k.replace(/_URL$/, '');
+        const tokenKey = `${prefix}_TOKEN`;
+        if (process.env[tokenKey]) {
+          kvUrl = process.env[k];
+          kvToken = process.env[tokenKey];
+          break;
+        }
+      }
+    }
+  }
+  if (kvUrl && kvToken) {
+    return { type: 'upstash-kv', url: kvUrl.replace(/\/$/, ''), token: kvToken };
+  }
+
+  // 3. Optional Supabase PostgREST fallback (table: mindchat_store, columns: id text primary key, data jsonb)
+  const sbUrl = process.env.SUPABASE_URL || '';
+  const sbKey = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_KEY || '';
+  if (sbUrl && sbKey) {
+    return {
+      type: 'supabase',
+      url: sbUrl.replace(/\/$/, ''),
+      token: sbKey,
+      table: process.env.SUPABASE_STORE_TABLE || 'mindchat_store'
+    };
+  }
+
+  return null;
+}
+
+function getStorageInfo() {
+  const remote = getRemoteConfig();
+  return {
+    persistent: Boolean(remote),
+    mode: remote ? remote.type : (isVercel ? 'ephemeral-tmp' : 'local-file')
+  };
+}
+
+function mergeBotsById(baseList = [], incomingList = []) {
+  const map = new Map();
+  const addBot = (b) => {
+    if (!b || !b.id) return;
+    const prev = map.get(b.id);
+    if (!prev) {
+      map.set(b.id, JSON.parse(JSON.stringify(b)));
+      return;
+    }
+    const merged = {
+      ...prev,
+      ...b,
+      owner_email: normalizeEmail(b.owner_email || prev.owner_email || ''),
+      name: (b.name && b.name !== 'Apex Minimalist Assistant') ? b.name : (prev.name || b.name),
+      store_type: (b.store_type && b.store_type !== 'WordPress / WooCommerce') ? b.store_type : (prev.store_type || b.store_type)
+    };
+
+    const qaMap = new Map();
+    [...(prev.custom_qa || []), ...(b.custom_qa || [])].forEach(q => {
+      if (q && q.question) qaMap.set(q.id || q.question.trim().toLowerCase(), q);
+    });
+    merged.custom_qa = Array.from(qaMap.values());
+
+    const unansMap = new Map();
+    [...(prev.unanswered_questions || []), ...(b.unanswered_questions || [])].forEach(q => {
+      if (!q || !q.question) return;
+      const k = q.question.trim().toLowerCase();
+      const ex = unansMap.get(k);
+      if (!ex) unansMap.set(k, { ...q });
+      else {
+        const newer = new Date(q.timestamp || 0) >= new Date(ex.timestamp || 0) ? q : ex;
+        unansMap.set(k, { ...newer, status: (ex.status === 'resolved' || q.status === 'resolved') ? 'resolved' : 'unanswered' });
+      }
+    });
+    merged.unanswered_questions = Array.from(unansMap.values()).sort((a, b2) => new Date(b2.timestamp || 0) - new Date(a.timestamp || 0));
+
+    const restockMap = new Map();
+    [...(prev.restock_requests || []), ...(b.restock_requests || [])].forEach(r => {
+      if (!r) return;
+      const k = r.sku || r.id;
+      const ex = restockMap.get(k);
+      restockMap.set(k, ex ? { ...r, count: Math.max(ex.count || 1, r.count || 1) } : { ...r });
+    });
+    merged.restock_requests = Array.from(restockMap.values());
+
+    map.set(b.id, merged);
+  };
+  baseList.forEach(addBot);
+  incomingList.forEach(addBot);
+  return Array.from(map.values()).sort((a, b) => new Date(b.created_at || 0) - new Date(a.created_at || 0));
+}
+
+function mergeDBStates(remoteData, localData) {
+  if (!remoteData || typeof remoteData !== 'object') return localData;
+  if (!localData || typeof localData !== 'object') return remoteData;
+
+  const usersMap = new Map();
+  [...(remoteData.users || []), ...(localData.users || [])].forEach(u => {
+    if (u && u.email) {
+      const em = normalizeEmail(u.email);
+      usersMap.set(em, { ...(usersMap.get(em) || {}), ...u, email: em });
+    }
+  });
+
+  const convMap = new Map();
+  [...(remoteData.conversations || []), ...(localData.conversations || [])].forEach(c => {
+    if (!c || !c.id) return;
+    const prev = convMap.get(c.id);
+    if (!prev || new Date(c.updated_at || 0) >= new Date(prev.updated_at || 0)) {
+      convMap.set(c.id, c);
+    }
+  });
+
+  const deletedIds = new Set([...(remoteData.deleted_bot_ids || []), ...(localData.deleted_bot_ids || [])]);
+  const mergedBots = mergeBotsById(remoteData.bots || [], localData.bots || [])
+    .filter(b => !deletedIds.has(b.id));
+
+  return {
+    ...remoteData,
+    ...localData,
+    users: Array.from(usersMap.values()),
+    bots: mergedBots,
+    deleted_bot_ids: Array.from(deletedIds).slice(-200),
+    conversations: Array.from(convMap.values()).sort((a, b) => new Date(b.updated_at || 0) - new Date(a.updated_at || 0))
+  };
+}
+
+async function readRemoteState(remote) {
+  if (!remote) return null;
+  if (remote.type === 'upstash-kv') {
+    const res = await fetch(`${remote.url}/get/rulemind_store_db_v1`, {
+      headers: { Authorization: `Bearer ${remote.token}` }
+    });
+    if (!res.ok) return null;
+    const payload = await res.json();
+    if (!payload || !payload.result) return null;
+    return typeof payload.result === 'string' ? JSON.parse(payload.result) : payload.result;
+  }
+  if (remote.type === 'supabase') {
+    const res = await fetch(`${remote.url}/rest/v1/${remote.table}?id=eq.rulemind_store_db_v1&select=data`, {
+      headers: {
+        apikey: remote.token,
+        Authorization: `Bearer ${remote.token}`
+      }
+    });
+    if (!res.ok) return null;
+    const rows = await res.json();
+    return Array.isArray(rows) && rows[0] && rows[0].data ? rows[0].data : null;
+  }
+  return null;
+}
+
+async function writeRemoteState(remote, state) {
+  if (!remote || !state) return;
+  if (remote.type === 'upstash-kv') {
+    await fetch(`${remote.url}`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${remote.token}`,
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify(['SET', 'rulemind_store_db_v1', JSON.stringify(state)])
+    });
+  } else if (remote.type === 'supabase') {
+    await fetch(`${remote.url}/rest/v1/${remote.table}`, {
+      method: 'POST',
+      headers: {
+        apikey: remote.token,
+        Authorization: `Bearer ${remote.token}`,
+        'Content-Type': 'application/json',
+        Prefer: 'resolution=merge-duplicates'
+      },
+      body: JSON.stringify([{ id: 'rulemind_store_db_v1', data: state, updated_at: new Date().toISOString() }])
+    });
+  }
 }
 
 async function ensureRemoteSynced() {
-  const kv = getKvConfig();
-  if (!kv) return;
+  const remote = getRemoteConfig();
+  if (!remote) return;
   try {
-    const res = await fetch(`${kv.url}/get/rulemind_store_db_v1`, {
-      headers: { Authorization: `Bearer ${kv.token}` }
-    });
-    if (!res.ok) return;
-    const payload = await res.json();
-    if (payload && payload.result) {
-      const parsed = typeof payload.result === 'string' ? JSON.parse(payload.result) : payload.result;
-      if (parsed && typeof parsed === 'object') {
-        memoryCache = parsed;
-        try {
-          fs.writeFileSync(DB_FILE, JSON.stringify(parsed, null, 2), 'utf-8');
-          memoryCacheMtime = fs.statSync(DB_FILE).mtimeMs;
-        } catch (e) {}
-      }
+    const parsed = await readRemoteState(remote);
+    if (parsed && typeof parsed === 'object') {
+      memoryCache = memoryCache ? mergeDBStates(parsed, memoryCache) : parsed;
+      isDirtyRemote = false;
+      try {
+        fs.writeFileSync(DB_FILE, JSON.stringify(memoryCache, null, 2), 'utf-8');
+        memoryCacheMtime = fs.statSync(DB_FILE).mtimeMs;
+      } catch (e) {}
     }
   } catch (err) {
-    console.error('KV sync read error:', err.message);
+    console.error('Remote sync read error:', err.message);
   }
 }
 
 async function flushRemoteIfDirty() {
   if (!isDirtyRemote) return;
-  const kv = getKvConfig();
+  const remote = getRemoteConfig();
   isDirtyRemote = false;
-  if (!kv || !memoryCache) return;
+  if (!remote || !memoryCache) return;
   try {
-    await fetch(`${kv.url}`, {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${kv.token}`,
-        'Content-Type': 'application/json'
-      },
-      body: JSON.stringify(['SET', 'rulemind_store_db_v1', JSON.stringify(memoryCache)])
-    });
+    const latestRemote = await readRemoteState(remote);
+    const toWrite = latestRemote ? mergeDBStates(latestRemote, memoryCache) : memoryCache;
+    memoryCache = toWrite;
+    try {
+      fs.writeFileSync(DB_FILE, JSON.stringify(toWrite, null, 2), 'utf-8');
+      memoryCacheMtime = fs.statSync(DB_FILE).mtimeMs;
+    } catch (e) {}
+    await writeRemoteState(remote, toWrite);
   } catch (err) {
-    console.error('KV sync write error:', err.message);
+    console.error('Remote sync write error:', err.message);
   }
 }
 
@@ -579,20 +755,20 @@ function loadDB() {
     if (fs.existsSync(bundledFile)) {
       const content = fs.readFileSync(bundledFile, 'utf-8');
       memoryCache = JSON.parse(content);
-      saveDB(memoryCache);
+      saveDB(memoryCache, { syncRemote: false });
       return memoryCache;
     }
   } catch (e) {}
 
   // 3. Fallback to INITIAL_DATA
   memoryCache = JSON.parse(JSON.stringify(INITIAL_DATA));
-  saveDB(memoryCache);
+  saveDB(memoryCache, { syncRemote: false });
   return memoryCache;
 }
 
-function saveDB(data) {
+function saveDB(data, { syncRemote = true } = {}) {
   memoryCache = data;
-  isDirtyRemote = true;
+  if (syncRemote) isDirtyRemote = true;
   try {
     fs.writeFileSync(DB_FILE, JSON.stringify(data, null, 2), 'utf-8');
     try {
@@ -716,62 +892,63 @@ const db = {
     return data.conversations;
   },
 
-  getBots: () => {
+  getBots: (ownerEmail = '') => {
     const data = loadDB();
     if (!data.bots || data.bots.length === 0) {
       data.bots = JSON.parse(JSON.stringify(INITIAL_DATA.bots || []));
-      saveDB(data);
-    } else {
-      let changed = false;
-      data.bots.forEach(b => {
-        if (!b.custom_qa) {
-          b.custom_qa = [
-            { id: `qa-${b.id}-1`, question: 'Do you ship internationally?', answer: 'Yes, worldwide delivery via FedEx and DHL in 3-7 business days.' },
-            { id: `qa-${b.id}-2`, question: 'What is your warranty policy?', answer: 'All products come with a 2-year full replacement warranty against defects.' }
-          ];
-          changed = true;
-        }
-        if (!b.unanswered_questions) {
-          b.unanswered_questions = [
-            { id: `unans-${b.id}-1`, question: 'Can I pay with cryptocurrency or Bitcoin?', customer: 'david@tech.io', timestamp: new Date(Date.now() - 3600000 * 5).toISOString(), status: 'unanswered' },
-            { id: `unans-${b.id}-2`, question: 'Do you offer bulk student discounts?', customer: 'student@university.edu', timestamp: new Date(Date.now() - 3600000 * 2).toISOString(), status: 'unanswered' }
-          ];
-          changed = true;
-        }
-        if (!b.restock_requests) {
-          b.restock_requests = [
-            { id: `restock-${b.id}-1`, sku: 'SKU-003', product_title: 'Ultra-slim OLED Monitor Light Bar', customer_email: 'buyer@outlook.com', count: 8, requested_at: new Date(Date.now() - 3600000 * 8).toISOString() },
-            { id: `restock-${b.id}-2`, sku: 'SKU-002', product_title: 'Stealth Black PBT Keycaps Set', customer_email: 'gamer@minimalist.org', count: 3, requested_at: new Date(Date.now() - 3600000 * 1).toISOString() }
-          ];
-          changed = true;
-        }
-        if (!b.purpose) {
-          b.purpose = 'Order Tracking, Stock Check & Customer Service';
-          changed = true;
-        }
-        if (!b.fallback_message) {
-          b.fallback_message = "I'm sorry, I don't have an exact answer for that yet. Would you like me to look up an order or connect you to our support team?";
-          changed = true;
-        }
-        if (!b.integration_status) {
-          b.integration_status = 'connected';
-          changed = true;
-        }
-        if (!b.db_config) {
-          b.db_config = {
-            db_type: b.store_type && b.store_type.includes('Shopify') ? 'Shopify Storefront API' : (b.store_type && b.store_type.includes('WordPress') ? 'WooCommerce REST API' : 'Custom PostgreSQL / MySQL'),
-            endpoint: 'https://mind-chat-323j.vercel.app/api/database',
-            api_key: `key_${b.id.substring(0, 8)}`,
-            status: 'verified'
-          };
-          changed = true;
-        }
-      });
-      if (changed) {
-        saveDB(data);
-      }
     }
-    return data.bots;
+    data.bots.forEach(b => {
+      if (!b.custom_qa) {
+        b.custom_qa = [
+          { id: `qa-${b.id}-1`, question: 'Do you ship internationally?', answer: 'Yes, worldwide delivery via FedEx and DHL in 3-7 business days.' },
+          { id: `qa-${b.id}-2`, question: 'What is your warranty policy?', answer: 'All products come with a 2-year full replacement warranty against defects.' }
+        ];
+      }
+      if (!b.unanswered_questions) {
+        b.unanswered_questions = [];
+      }
+      if (!b.restock_requests) {
+        b.restock_requests = [];
+      }
+      if (!b.purpose) {
+        b.purpose = 'Order Tracking, Stock Check & Customer Service';
+      }
+      if (!b.fallback_message) {
+        b.fallback_message = "I'm sorry, I don't have an exact answer for that yet. Would you like me to look up an order or connect you to our support team?";
+      }
+      if (!b.integration_status) {
+        b.integration_status = 'connected';
+      }
+      if (!b.db_config) {
+        b.db_config = {
+          db_type: b.store_type && b.store_type.includes('Shopify') ? 'Shopify Storefront API' : (b.store_type && b.store_type.includes('WordPress') ? 'WooCommerce REST API' : 'Custom PostgreSQL / MySQL'),
+          endpoint: 'https://mind-chat-323j.vercel.app/api/database',
+          api_key: `key_${b.id.substring(0, 8)}`,
+          status: 'verified'
+        };
+      }
+    });
+    const normOwner = normalizeEmail(ownerEmail);
+    if (!normOwner) return data.bots;
+    return data.bots.filter(b => !b.owner_email || normalizeEmail(b.owner_email) === normOwner);
+  },
+
+  getUsers: () => loadDB().users || [],
+
+  upsertUser: (user) => {
+    const email = normalizeEmail(user && user.email);
+    if (!email) return null;
+    const data = loadDB();
+    if (!data.users) data.users = [];
+    const idx = data.users.findIndex(u => normalizeEmail(u.email) === email);
+    const now = new Date().toISOString();
+    const record = idx >= 0
+      ? { ...data.users[idx], ...user, email, updated_at: now }
+      : { id: `user-${Date.now()}`, ...user, email, created_at: now, updated_at: now };
+    if (idx >= 0) data.users[idx] = record;
+    else data.users.unshift(record);
+    saveDB(data);
+    return record;
   },
 
   getBotById: (id) => {
@@ -816,20 +993,28 @@ const db = {
   saveBot: (bot) => {
     const data = loadDB();
     if (!data.bots) data.bots = [];
-    const idx = data.bots.findIndex(b => b.id === bot.id);
+    const cleanBot = { ...bot };
+    if (cleanBot.owner_email) cleanBot.owner_email = normalizeEmail(cleanBot.owner_email);
+    if (Array.isArray(data.deleted_bot_ids)) {
+      data.deleted_bot_ids = data.deleted_bot_ids.filter(id => id !== cleanBot.id);
+    }
+    const idx = data.bots.findIndex(b => b.id === cleanBot.id);
     if (idx >= 0) {
-      data.bots[idx] = { ...data.bots[idx], ...bot };
+      const existingOwner = data.bots[idx].owner_email;
+      data.bots[idx] = { ...data.bots[idx], ...cleanBot, owner_email: cleanBot.owner_email || existingOwner || '' };
     } else {
-      data.bots.unshift(bot);
+      data.bots.unshift(cleanBot);
     }
     saveDB(data);
-    return bot;
+    return data.bots.find(b => b.id === cleanBot.id) || cleanBot;
   },
 
   deleteBot: (id) => {
     const data = loadDB();
     if (!data.bots) return false;
     data.bots = data.bots.filter(b => b.id !== id);
+    if (!data.deleted_bot_ids) data.deleted_bot_ids = [];
+    if (!data.deleted_bot_ids.includes(id)) data.deleted_bot_ids.push(id);
     saveDB(data);
     return true;
   },
@@ -952,6 +1137,8 @@ const db = {
 
   ensureRemoteSynced,
   flushRemoteIfDirty,
+  getStorageInfo,
+  normalizeEmail,
 
   resetDefaults: () => {
     saveDB(INITIAL_DATA);

@@ -55,7 +55,13 @@ app.get('/api', (req, res) => {
 });
 
 app.get('/api/health', (req, res) => {
-  res.json({ success: true, status: 'ok', service: 'RuleMind Engine API', timestamp: new Date().toISOString() });
+  res.json({
+    success: true,
+    status: 'ok',
+    service: 'RuleMind Engine API',
+    persistence: db.getStorageInfo(),
+    timestamp: new Date().toISOString()
+  });
 });
 
 // Download endpoint for official WordPress plugin
@@ -289,7 +295,13 @@ app.post('/api/inbox/conversation/:id/takeover', (req, res) => {
 // BOTS API (Multi-bot Management & Detail View)
 // -------------------------------------------------------------
 app.get('/api/bots', (req, res) => {
-  res.json({ success: true, bots: db.getBots() });
+  const ownerEmail = db.normalizeEmail(req.query.ownerEmail || req.headers['x-user-email'] || '');
+  res.json({
+    success: true,
+    bots: db.getBots(ownerEmail),
+    persistence: db.getStorageInfo(),
+    ownerEmail: ownerEmail || null
+  });
 });
 
 app.get('/api/bots/:id', (req, res) => {
@@ -299,11 +311,12 @@ app.get('/api/bots/:id', (req, res) => {
 });
 
 app.post('/api/bots', (req, res) => {
-  const { name, store_type, store_name, purpose, custom_qa, fallback_message, db_config, active_rules, theme } = req.body;
+  const { name, store_type, store_name, purpose, custom_qa, fallback_message, db_config, active_rules, theme, owner_email, ownerEmail } = req.body;
   if (!name) {
     return res.status(400).json({ success: false, error: 'Bot name is required' });
   }
 
+  const normalizedOwner = db.normalizeEmail(owner_email || ownerEmail || req.headers['x-user-email'] || '');
   const botId = `bot-${uuidv4().substring(0, 8)}`;
   const normalizedPlatform = store_type || 'Custom Website';
   
@@ -315,6 +328,7 @@ app.post('/api/bots', (req, res) => {
 
   const newBot = {
     id: botId,
+    owner_email: normalizedOwner,
     name,
     store_type: normalizedPlatform,
     store_name: store_name || name,
@@ -344,7 +358,7 @@ app.post('/api/bots', (req, res) => {
   };
 
   db.saveBot(newBot);
-  res.json({ success: true, bot: newBot });
+  res.json({ success: true, bot: newBot, persistence: db.getStorageInfo() });
 });
 
 app.post('/api/bots/:id/hydrate', (req, res) => {
@@ -352,10 +366,12 @@ app.post('/api/bots/:id/hydrate', (req, res) => {
   if (!incoming || !incoming.id) {
     return res.status(400).json({ success: false, error: 'Bot payload required' });
   }
+  const incomingOwner = db.normalizeEmail(incoming.owner_email || incoming.ownerEmail || req.headers['x-user-email'] || '');
   const existing = db.getBotById(req.params.id);
   const merged = {
     ...incoming,
     ...existing,
+    owner_email: db.normalizeEmail(existing.owner_email || incomingOwner || ''),
     name: (existing && existing.name !== 'Apex Minimalist Assistant') ? existing.name : (incoming.name || existing.name),
     store_type: (existing && existing.store_type !== 'WordPress / WooCommerce') ? existing.store_type : (incoming.store_type || existing.store_type),
     purpose: incoming.purpose || existing.purpose,
@@ -453,24 +469,35 @@ app.post('/api/bots/:id/verify-db', (req, res) => {
 });
 
 // -------------------------------------------------------------
-// AUTH API (Demo Session)
+// AUTH API (Session + Account Record Persistence)
 // -------------------------------------------------------------
 app.post('/api/auth/login', (req, res) => {
-  const { email, password } = req.body;
+  const { email, name } = req.body || {};
+  const normalizedEmail = db.normalizeEmail(email) || 'merchant@rulemind.app';
+  const saved = db.upsertUser({
+    name: (name && String(name).trim()) || normalizedEmail.split('@')[0] || 'Store Merchant',
+    email: normalizedEmail
+  });
   const user = {
-    name: email ? email.split('@')[0] : 'Store Merchant',
-    email: email || 'merchant@rulemind.app',
+    name: (saved && saved.name) || normalizedEmail.split('@')[0],
+    email: normalizedEmail,
     token: `token-${uuidv4().substring(0, 12)}`
   };
   res.json({ success: true, user });
 });
 
 app.post('/api/auth/signup', (req, res) => {
-  const { name, email, store_name } = req.body;
+  const { name, email, store_name } = req.body || {};
+  const normalizedEmail = db.normalizeEmail(email) || 'merchant@rulemind.app';
+  const saved = db.upsertUser({
+    name: (name && String(name).trim()) || normalizedEmail.split('@')[0] || 'Store Merchant',
+    email: normalizedEmail,
+    store_name: store_name || 'My Store'
+  });
   const user = {
-    name: name || 'Store Merchant',
-    email: email || 'merchant@rulemind.app',
-    store_name: store_name || 'My Store',
+    name: (saved && saved.name) || 'Store Merchant',
+    email: normalizedEmail,
+    store_name: (saved && saved.store_name) || store_name || 'My Store',
     token: `token-${uuidv4().substring(0, 12)}`
   };
   res.json({ success: true, user });
