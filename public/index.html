@@ -838,6 +838,11 @@
           <span>Restock Requests</span>
           <span class="bot-tab-count-badge" id="badge-restock-count">0</span>
         </button>
+        <button class="bot-detail-tab-btn" id="tab-btn-products" onclick="app.switchBotDetailTab('products')">
+          <svg class="ui-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
+          <span>Products &amp; Website</span>
+          <span class="bot-tab-count-badge" id="badge-products-count">0</span>
+        </button>
         <button class="bot-detail-tab-btn" id="tab-btn-integration" onclick="app.switchBotDetailTab('integration')">
           <svg class="ui-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22v-5"/><path d="M9 8V2"/><path d="M15 8V2"/><path d="M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8Z"/></svg>
           <span>Integration &amp; Database Access</span>
@@ -933,7 +938,14 @@
         </div>
       </div>
 
-      <!-- TAB 4: PLATFORM INTEGRATION & DATABASE ACCESS -->
+      <!-- TAB 4: WEBSITE & PRODUCT INVENTORY KNOWLEDGE -->
+      <div class="bot-detail-tab-pane" id="pane-products">
+        <div id="detail-products-content">
+          <!-- Rendered dynamically by app.renderProductsCatalogPane(bot) -->
+        </div>
+      </div>
+
+      <!-- TAB 5: PLATFORM INTEGRATION & DATABASE ACCESS -->
       <div class="bot-detail-tab-pane" id="pane-integration">
         <div style="margin-bottom:1.5rem;">
           <h3 style="font-size:1.15rem; color:var(--text-primary); font-weight:700; margin-bottom:0.25rem;">
@@ -1058,6 +1070,31 @@
             </div>
           </div>
           <input type="text" id="wizard-bot-purpose" class="auth-input" value="Order Tracking, Stock Check & Customer Service" placeholder="Or type a custom bot purpose...">
+        </div>
+
+        <!-- Store Website & Product Catalog Scanner -->
+        <div style="background:var(--bg-ice); border:1px solid rgba(0,33,255,0.18); border-radius:var(--radius-sm); padding:1.1rem; margin-bottom:1.25rem;">
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.5rem; margin-bottom:0.55rem;">
+            <label class="auth-label" style="margin:0; font-size:0.86rem; color:var(--text-primary);">
+              Do you have a live website where you sell your products?
+            </label>
+            <div style="display:flex; gap:0.4rem;">
+              <button type="button" id="wizard-site-yes-btn" class="api-tab-pill active" onclick="app.toggleWizardWebsite(true)">Yes, Connect Website</button>
+              <button type="button" id="wizard-site-no-btn" class="api-tab-pill" onclick="app.toggleWizardWebsite(false)">Skip for Now</button>
+            </div>
+          </div>
+          <div id="wizard-website-connect-box">
+            <div style="font-size:0.78rem; color:var(--text-secondary); margin-bottom:0.65rem;">
+              Enter your store website URL so MindChat can import product details, prices, variants &amp; inventory sizes directly into your bot.
+            </div>
+            <div style="display:flex; gap:0.55rem; flex-wrap:wrap; align-items:center;">
+              <input type="url" id="wizard-store-url" class="auth-input" style="flex:1; min-width:210px;" placeholder="https://yourstore.com (Shopify, WordPress, or Custom Site)">
+              <button type="button" class="btn-pill btn-pill-primary" style="font-size:0.78rem; padding:0.55rem 1rem; white-space:nowrap;" onclick="app.scanWizardWebsiteProducts()">
+                Scan Website &amp; Import Products
+              </button>
+            </div>
+            <div id="wizard-scan-result" style="display:none; margin-top:0.75rem; font-size:0.78rem; padding:0.65rem 0.85rem; border-radius:8px; background:#fff; border:1px solid var(--border-color);"></div>
+          </div>
         </div>
 
         <!-- Built-in Database Knowledge -->
@@ -1204,7 +1241,7 @@
           <div class="instruction-step" style="margin-top:1rem;">
             <div class="step-num-badge">5</div>
             <div class="step-content">
-              <strong>Order & Inventory Database Access:</strong> The bot accesses orders and catalog inventory directly through Shopify webhooks (<code>orders/create</code>, <code>inventory_levels/update</code>) at <code id="wizard-webhook-shopify">https://mind-chat-323j.vercel.app/api/integrations/shopify/webhook</code>.
+              <strong>Automatic Product Catalog &amp; Inventory Size Sync:</strong> The snippet above automatically reads your live Shopify catalog (<code>collections.all.products</code>, descriptions, variants/sizes, and inventory counts) and syncs it to your bot at <code id="wizard-webhook-shopify">https://mind-chat-323j.vercel.app/api/integrations/shopify/webhook</code>.
             </div>
           </div>
         </div>
@@ -1277,11 +1314,43 @@ add_action('wp_footer', function() {
           </details>
         </div>
 
-        <!-- 5C: CUSTOM WEBSITE: DATABASE ACCESS & REST API -->
+        <!-- 5C: CUSTOM WEBSITE: WEBSITE ACCESS FIRST + DATABASE ACCESS & REST API -->
         <div id="wizard-panel-custom" class="wizard-platform-panel" style="display:none;">
+          <!-- Step 5C.1: Custom Website Access Authorization Required First -->
+          <div style="background:var(--bg-ice); border:1px solid rgba(0,33,255,0.2); border-radius:var(--radius-sm); padding:1rem; margin-bottom:1.15rem;">
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.5rem; margin-bottom:0.65rem;">
+              <div style="font-weight:700; font-size:0.92rem; color:var(--text-primary);">
+                Step 1: Grant Custom Website Access (Required to Fetch Products &amp; Inventory)
+              </div>
+              <span id="wizard-custom-access-status" class="brand-badge" style="color:#b45309; background:#fffbeb; border-color:#fde68a;">Access Not Verified Yet</span>
+            </div>
+            <p style="font-size:0.78rem; color:var(--text-secondary); margin:0 0 0.75rem;">
+              Custom-built websites require explicit access before MindChat can read your live product details and stock counts. Enter your website URL, product feed API endpoint, and access key below, then click <strong>Verify &amp; Grant Access</strong>.
+            </p>
+            <div class="wizard-two-col-grid" style="margin-bottom:0.65rem;">
+              <div>
+                <label class="auth-label">Custom Website URL</label>
+                <input type="url" id="wizard-custom-access-url" class="auth-input" placeholder="https://mycustomstore.com">
+              </div>
+              <div>
+                <label class="auth-label">Products Feed / API Endpoint</label>
+                <input type="url" id="wizard-custom-products-endpoint" class="auth-input" placeholder="https://mycustomstore.com/api/products">
+              </div>
+            </div>
+            <div style="display:flex; gap:0.6rem; flex-wrap:wrap; align-items:flex-end;">
+              <div style="flex:1; min-width:200px;">
+                <label class="auth-label">Website Access Key / Bearer Token</label>
+                <input type="text" id="wizard-custom-access-key" class="auth-input" placeholder="e.g. sk_live_store_access_token">
+              </div>
+              <button type="button" class="btn-pill btn-pill-primary" style="font-size:0.78rem; padding:0.58rem 1rem;" onclick="app.verifyCustomWebsiteAccess()">
+                Verify &amp; Grant Website Access
+              </button>
+            </div>
+          </div>
+
           <div style="background:var(--bg-card); border:1px solid var(--border-color); border-radius:var(--radius-sm); padding:1rem; margin-bottom:1.25rem;">
             <div style="font-weight:700; font-size:0.92rem; color:var(--text-primary); margin-bottom:0.75rem;">
-              🔑 Database Access Configuration
+              Step 2: Database Access Configuration
             </div>
             <div class="wizard-two-col-grid" style="margin-bottom:0.75rem;">
               <div>
@@ -1343,7 +1412,7 @@ add_action('wp_footer', function() {
   </div>
 
   <!-- Embed Standalone Chat Widget -->
-  <script src="/widget.js?v=3.5.0" data-theme="black"></script>
-  <script src="/js/app.js?v=3.5.0"></script>
+  <script src="/widget.js?v=3.6.0" data-theme="black"></script>
+  <script src="/js/app.js?v=3.6.0"></script>
 </body>
 </html>

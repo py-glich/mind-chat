@@ -35,9 +35,14 @@ class MindChat_WordPress_Plugin {
         // Inject chat widget in frontend footer
         add_action('wp_footer', array($this, 'inject_widget_script'));
 
-        // WooCommerce Order & Inventory hooks
+        // WooCommerce Order, Product & Inventory Size hooks
         add_action('woocommerce_new_order', array($this, 'sync_woocommerce_order'), 10, 2);
         add_action('woocommerce_order_status_changed', array($this, 'sync_woocommerce_order_status'), 10, 4);
+        add_action('woocommerce_update_product', array($this, 'sync_woocommerce_product'), 10, 1);
+        add_action('woocommerce_new_product', array($this, 'sync_woocommerce_product'), 10, 1);
+        add_action('woocommerce_product_set_stock', array($this, 'sync_woocommerce_stock_change'), 10, 1);
+        add_action('woocommerce_variation_set_stock', array($this, 'sync_woocommerce_stock_change'), 10, 1);
+        add_action('update_option_' . $this->option_name, array($this, 'sync_woocommerce_catalog'), 10, 0);
 
         // Add plugin action links (Settings shortcut on Plugins list)
         add_filter('plugin_action_links_' . plugin_basename(__FILE__), array($this, 'add_action_links'));
@@ -335,6 +340,116 @@ class MindChat_WordPress_Plugin {
         );
 
         $this->send_webhook_to_mindchat('order.updated', $payload);
+    }
+
+    /**
+     * Format single WooCommerce product with details, variants, and inventory size
+     */
+    private function format_wc_product($product) {
+        if (!$product || !is_object($product)) {
+            return null;
+        }
+        $variants = array();
+        $total_inventory = 0;
+
+        if ($product->is_type('variable') && method_exists($product, 'get_available_variations')) {
+            foreach ($product->get_available_variations() as $var) {
+                $var_obj = function_exists('wc_get_product') ? wc_get_product($var['variation_id']) : null;
+                $var_qty = $var_obj ? intval($var_obj->get_stock_quantity()) : (isset($var['max_qty']) ? intval($var['max_qty']) : 0);
+                if ($var_qty <= 0 && !empty($var['is_in_stock'])) {
+                    $var_qty = 10;
+                }
+                $total_inventory += $var_qty;
+                $attr_label = !empty($var['attributes']) ? implode(' / ', array_values($var['attributes'])) : 'Option';
+                $variants[] = array(
+                    'title' => $attr_label,
+                    'sku' => $var_obj ? $var_obj->get_sku() : ($var['sku'] ?? ''),
+                    'price' => floatval($var['display_price'] ?? $product->get_price()),
+                    'inventory_size' => $var_qty,
+                    'in_stock' => !empty($var['is_in_stock'])
+                );
+            }
+        } else {
+            $qty = $product->get_stock_quantity();
+            $total_inventory = ($qty !== null) ? intval($qty) : ($product->is_in_stock() ? 25 : 0);
+        }
+
+        $cats = wp_get_post_terms($product->get_id(), 'product_cat', array('fields' => 'names'));
+        return array(
+            'sku' => $product->get_sku() ? $product->get_sku() : ('WC-' . $product->get_id()),
+            'title' => $product->get_name(),
+            'price' => floatval($product->get_price()),
+            'stock_qty' => $total_inventory,
+            'inventory_size' => $total_inventory,
+            'in_stock' => $product->is_in_stock(),
+            'category' => is_array($cats) && !empty($cats) ? $cats[0] : 'WooCommerce Catalog',
+            'description' => wp_strip_all_tags($product->get_short_description() ? $product->get_short_description() : $product->get_description()),
+            'variants' => $variants,
+            'url' => get_permalink($product->get_id())
+        );
+    }
+
+    public function sync_woocommerce_product($product_id) {
+        $opts = $this->get_options();
+        if (empty($opts['enable_wc_sync']) || !function_exists('wc_get_product')) {
+            return;
+        }
+        $formatted = $this->format_wc_product(wc_get_product($product_id));
+        if ($formatted) {
+            $this->post_catalog_sync(array($formatted));
+        }
+    }
+
+    public function sync_woocommerce_stock_change($product) {
+        $opts = $this->get_options();
+        if (empty($opts['enable_wc_sync'])) {
+            return;
+        }
+        if ($product && method_exists($product, 'get_parent_id') && $product->get_parent_id() && function_exists('wc_get_product')) {
+            $product = wc_get_product($product->get_parent_id());
+        }
+        $formatted = $this->format_wc_product($product);
+        if ($formatted) {
+            $this->post_catalog_sync(array($formatted));
+        }
+    }
+
+    public function sync_woocommerce_catalog() {
+        $opts = $this->get_options();
+        if (empty($opts['enable_wc_sync']) || !function_exists('wc_get_products')) {
+            return;
+        }
+        $wc_products = wc_get_products(array('status' => 'publish', 'limit' => 250));
+        $items = array();
+        foreach ($wc_products as $p) {
+            $formatted = $this->format_wc_product($p);
+            if ($formatted) {
+                $items[] = $formatted;
+            }
+        }
+        if (!empty($items)) {
+            $this->post_catalog_sync($items);
+        }
+    }
+
+    private function post_catalog_sync($products) {
+        $opts = $this->get_options();
+        $url = rtrim($opts['server_url'], '/') . '/api/bots/' . rawurlencode($opts['bot_id']) . '/sync-products';
+        wp_remote_post($url, array(
+            'method' => 'POST',
+            'timeout' => 5,
+            'blocking' => false,
+            'headers' => array(
+                'Content-Type' => 'application/json',
+                'X-MindChat-Bot-Id' => $opts['bot_id']
+            ),
+            'body' => wp_json_encode(array(
+                'store_url' => home_url('/'),
+                'website_url' => home_url('/'),
+                'source' => 'WordPress / WooCommerce Plugin',
+                'products' => $products
+            ))
+        ));
     }
 
     private function send_webhook_to_mindchat($event, $data) {

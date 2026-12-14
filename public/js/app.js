@@ -657,14 +657,17 @@ const app = {
       const unansCount = (bot.unanswered_questions || []).filter(q => q.status !== 'resolved').length;
       const qaCount = (bot.custom_qa || []).length;
       const restockCount = (bot.restock_requests || []).length;
+      const productsCount = (bot.products || []).length;
 
       const bUnans = document.getElementById('badge-unanswered-count');
       const bQa = document.getElementById('badge-qa-count');
       const bRestock = document.getElementById('badge-restock-count');
+      const bProd = document.getElementById('badge-products-count');
 
       if (bUnans) bUnans.textContent = unansCount;
       if (bQa) bQa.textContent = qaCount;
       if (bRestock) bRestock.textContent = restockCount;
+      if (bProd) bProd.textContent = productsCount;
 
       // Avoid interrupting if merchant is actively typing an answer in Unanswered Log during silent poll
       const activeEl = document.activeElement;
@@ -678,6 +681,7 @@ const app = {
       }
       this.renderQAList(bot);
       this.renderRestockTable(bot);
+      this.renderProductsCatalogPane(bot);
       if (!opts.silent) {
         this.renderIntegrationGuide(bot);
       }
@@ -689,7 +693,7 @@ const app = {
 
   switchBotDetailTab(tabName) {
     this.activeBotDetailTab = tabName;
-    const tabs = ['unanswered', 'qa', 'restock', 'integration'];
+    const tabs = ['unanswered', 'qa', 'restock', 'products', 'integration'];
     tabs.forEach(t => {
       const btn = document.getElementById(`tab-btn-${t}`);
       const pane = document.getElementById(`pane-${t}`);
@@ -942,7 +946,225 @@ const app = {
     }).join('');
   },
 
-  // 4. Platform Integration Guide Renderer
+  // 4. Products & Website Knowledge Renderer
+  renderProductsCatalogPane(bot) {
+    const container = document.getElementById('detail-products-content');
+    if (!container) return;
+
+    const products = Array.isArray(bot.products) ? bot.products : [];
+    const totalInv = products.reduce((sum, p) => sum + (Number(p.inventory_size ?? p.stock_qty) || 0), 0);
+    const isCustom = !(bot.store_type || '').includes('Shopify') && !(bot.store_type || '').includes('WordPress');
+    const accessGranted = Boolean(bot.website_access && bot.website_access.authorized);
+
+    container.innerHTML = `
+      <div style="background:var(--bg-card); border:1px solid var(--border-color); border-radius:var(--radius-md); padding:1.5rem; margin-bottom:1.5rem;">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.75rem; margin-bottom:1rem;">
+          <div>
+            <h3 style="font-size:1.1rem; color:var(--text-primary); font-weight:700; margin:0 0 0.25rem;">Storefront Website &amp; Synced Product Catalog</h3>
+            <div style="font-size:0.82rem; color:var(--text-secondary);">
+              Connected Website: <strong>${this.escapeHtml(bot.website_url || 'Not scanned yet')}</strong>
+              &bull; <span class="tabular-nums"><strong>${products.length}</strong> Products</span>
+              &bull; <span class="tabular-nums"><strong>${totalInv}</strong> Total Inventory Units</span>
+            </div>
+          </div>
+          ${isCustom ? (accessGranted
+            ? '<span class="brand-badge" style="color:#059669; background:#ecfdf5; border-color:#a7f3d0;">Custom Website Access Verified</span>'
+            : '<span class="brand-badge" style="color:#b45309; background:#fffbeb; border-color:#fde68a;">Custom Website Access Required First</span>')
+          : '<span class="brand-badge">Auto Product &amp; Inventory Sync Enabled</span>'}
+        </div>
+
+        <div class="wizard-two-col-grid" style="margin-bottom:0.75rem;">
+          <div>
+            <label class="auth-label">Store Website URL</label>
+            <input type="url" id="detail-rescan-url" class="auth-input" value="${this.escapeHtml(bot.website_url || '')}" placeholder="https://yourstore.com">
+          </div>
+          <div>
+            <label class="auth-label">${isCustom ? 'Custom Access Key / Products Endpoint (Required First)' : 'Optional Store API Key'}</label>
+            <input type="text" id="detail-rescan-key" class="auth-input" value="${this.escapeHtml((bot.website_access && bot.website_access.products_endpoint) || '')}" placeholder="${isCustom ? 'https://yourstore.com/api/products or bearer key' : 'Optional access token'}">
+          </div>
+        </div>
+        <div style="display:flex; gap:0.65rem; flex-wrap:wrap; align-items:center;">
+          <button type="button" class="btn-pill btn-pill-primary" style="font-size:0.8rem;" onclick="app.rescanBotWebsite('${bot.id}')">
+            ${isCustom ? 'Verify Access &amp; Import Products' : 'Scan Website &amp; Refresh Products'}
+          </button>
+          <span id="detail-rescan-status" style="font-size:0.8rem; color:var(--text-secondary);"></span>
+        </div>
+      </div>
+
+      ${products.length === 0 ? `
+        <div style="background:var(--bg-card); border:1px dashed var(--border-color); border-radius:var(--radius-md); padding:2.5rem 1.5rem; text-align:center;">
+          <div style="font-weight:700; color:var(--text-primary); font-size:1rem; margin-bottom:0.25rem;">No Website Products Synced Yet</div>
+          <div style="font-size:0.84rem; color:var(--text-muted); max-width:460px; margin:0 auto;">
+            Scan your website above, or paste your Shopify / WordPress integration code into your storefront to automatically import every product detail and inventory size.
+          </div>
+        </div>
+      ` : `
+        <div class="restock-table-wrap">
+          <table class="restock-table">
+            <thead>
+              <tr>
+                <th>Product Title &amp; Details</th>
+                <th>SKU</th>
+                <th>Price</th>
+                <th>Inventory Size</th>
+                <th>Variants / Sizes</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${products.map(p => {
+                const qty = Number(p.inventory_size ?? p.stock_qty) || 0;
+                const vars = Array.isArray(p.variants) && p.variants.length > 0
+                  ? p.variants.map(v => `${this.escapeHtml(v.title)}${v.inventory_size !== undefined ? ` (${v.inventory_size})` : ''}`).join(', ')
+                  : 'Standard';
+                return `
+                  <tr>
+                    <td>
+                      <div style="font-weight:700; color:var(--text-primary);">${this.escapeHtml(p.title)}</div>
+                      ${p.description ? `<div style="font-size:0.75rem; color:var(--text-muted); max-width:340px;">${this.escapeHtml(p.description.slice(0, 120))}</div>` : ''}
+                    </td>
+                    <td><code>${this.escapeHtml(p.sku)}</code></td>
+                    <td class="tabular-nums">$${Number(p.price || 0).toFixed(2)}</td>
+                    <td><span class="brand-badge tabular-nums" style="${qty > 0 ? 'color:#059669;background:#ecfdf5;border-color:#a7f3d0;' : 'color:#e11d48;background:#fff1f2;border-color:#fecdd3;'}">${qty} units</span></td>
+                    <td style="font-size:0.78rem; color:var(--text-secondary);">${vars}</td>
+                  </tr>
+                `;
+              }).join('')}
+            </tbody>
+          </table>
+        </div>
+      `}
+    `;
+  },
+
+  async rescanBotWebsite(botId) {
+    const bot = this.bots.find(b => b.id === botId);
+    const urlInput = document.getElementById('detail-rescan-url');
+    const keyInput = document.getElementById('detail-rescan-key');
+    const statusEl = document.getElementById('detail-rescan-status');
+    const rawUrl = (urlInput && urlInput.value.trim()) || '';
+    const extraVal = (keyInput && keyInput.value.trim()) || '';
+    const isEndpoint = /^https?:\/\//i.test(extraVal);
+    const isCustom = bot && !(bot.store_type || '').includes('Shopify') && !(bot.store_type || '').includes('WordPress');
+
+    if (!rawUrl) {
+      alert('Please enter your website URL first.');
+      return;
+    }
+    if (isCustom && !extraVal) {
+      alert('Custom websites require access credentials or a products endpoint first to fetch your catalog.');
+      return;
+    }
+
+    if (statusEl) statusEl.textContent = 'Scanning website catalog & inventory sizes...';
+    try {
+      const scanRes = await fetch('/api/bots/scan-website', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          url: rawUrl,
+          platform: (bot && bot.store_type) || 'Custom Web & API',
+          products_endpoint: isEndpoint ? extraVal : '',
+          access_token: !isEndpoint ? extraVal : '',
+          access_granted: Boolean(extraVal || !isCustom)
+        })
+      });
+      const scanData = await scanRes.json();
+      if (!scanRes.ok || !scanData.success) {
+        if (statusEl) statusEl.textContent = scanData.error || 'Could not scan website.';
+        return;
+      }
+
+      const syncRes = await fetch(`/api/bots/${botId}/sync-products`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          website_url: scanData.website_url || rawUrl,
+          products: scanData.products || [],
+          website_access: {
+            authorized: Boolean(scanData.access_verified),
+            store_url: scanData.website_url || rawUrl,
+            products_endpoint: isEndpoint ? extraVal : '',
+            verified_at: new Date().toISOString()
+          }
+        })
+      });
+      const syncData = await syncRes.json();
+      if (syncData.success && bot) {
+        bot.website_url = scanData.website_url || rawUrl;
+        bot.products = syncData.products || [];
+        bot.website_access = { authorized: Boolean(scanData.access_verified), store_url: bot.website_url, verified_at: new Date().toISOString() };
+        this.syncBotToLocalStorage(bot);
+      }
+      if (statusEl) statusEl.textContent = scanData.message || 'Catalog synced!';
+      this.loadBotDetail(botId);
+    } catch (e) {
+      if (statusEl) statusEl.textContent = 'Error connecting to website scanner.';
+    }
+  },
+
+  buildShopifyIntegrationCode(serverUrl, botId, botName = 'Store Bot') {
+    return [
+      `<!-- MindChat Bot + Auto Product & Inventory Size Sync (${botName}) -->`,
+      `<script>`,
+      `  window.__mindchatShopifyCatalog = [`,
+      `    {% for product in collections.all.products limit: 100 %}`,
+      `    {`,
+      `      sku: {{ product.selected_or_first_available_variant.sku | default: product.handle | json }},`,
+      `      title: {{ product.title | json }},`,
+      `      price: {{ product.price | divided_by: 100.0 }},`,
+      `      category: {{ product.type | default: "Shopify Catalog" | json }},`,
+      `      description: {{ product.description | strip_html | truncate: 280 | json }},`,
+      `      url: {{ product.url | json }},`,
+      `      in_stock: {{ product.available | json }},`,
+      `      variants: [{% for v in product.variants %}{ title: {{ v.title | json }}, sku: {{ v.sku | json }}, price: {{ v.price | divided_by: 100.0 }}, inventory_size: {{ v.inventory_quantity | default: 0 }}, in_stock: {{ v.available | json }} }{% unless forloop.last %},{% endunless %}{% endfor %}]`,
+      `    }{% unless forloop.last %},{% endunless %}`,
+      `    {% endfor %}`,
+      `  ];`,
+      `  (function(){`,
+      `    try {`,
+      `      if (window.__mindchatShopifyCatalog.length && !sessionStorage.getItem('mc_cat_${botId}')) {`,
+      `        sessionStorage.setItem('mc_cat_${botId}', '1');`,
+      `        fetch('${serverUrl}/api/bots/${botId}/sync-products', { method:'POST', headers:{'Content-Type':'text/plain;charset=UTF-8'}, body:JSON.stringify({ website_url: location.origin, products: window.__mindchatShopifyCatalog }) }).catch(function(){});`,
+      `      }`,
+      `    } catch(e) {}`,
+      `  })();`,
+      `<\/script>`,
+      `<script src="${serverUrl}/widget.js"`,
+      `  data-server="${serverUrl}"`,
+      `  data-bot-id="${botId}"`,
+      `  data-source="Shopify Storefront"`,
+      `  data-customer-email="{{ customer.email }}"`,
+      `  data-customer-name="{{ customer.name }}"`,
+      `  async><\/script>`
+    ].join('\n');
+  },
+
+  buildWordPressIntegrationCode(serverUrl, botId, botName = 'Store Bot') {
+    return [
+      `// MindChat Bot + Auto WooCommerce Product & Inventory Size Sync (${botName})`,
+      `add_action('wp_footer', function() { ?>`,
+      `  <script src="${serverUrl}/widget.js"`,
+      `          data-server="${serverUrl}"`,
+      `          data-bot-id="${botId}"`,
+      `          data-source="WordPress / WooCommerce" async><\/script>`,
+      `<?php });`,
+      ``,
+      `function mindchat_sync_wc_products_${botId.replace(/[^a-z0-9]/gi, '_')}() {`,
+      `  if (!function_exists('wc_get_products')) return;`,
+      `  $items = array();`,
+      `  foreach (wc_get_products(array('status' => 'publish', 'limit' => 250)) as $p) {`,
+      `    $qty = $p->get_stock_quantity();`,
+      `    $inv = ($qty !== null) ? intval($qty) : ($p->is_in_stock() ? 25 : 0);`,
+      `    $items[] = array('sku' => $p->get_sku() ?: ('WC-' . $p->get_id()), 'title' => $p->get_name(), 'price' => floatval($p->get_price()), 'inventory_size' => $inv, 'stock_qty' => $inv, 'in_stock' => $p->is_in_stock(), 'description' => wp_strip_all_tags($p->get_short_description()), 'url' => get_permalink($p->get_id()));`,
+      `  }`,
+      `  wp_remote_post('${serverUrl}/api/bots/${botId}/sync-products', array('blocking' => false, 'headers' => array('Content-Type' => 'application/json'), 'body' => wp_json_encode(array('website_url' => home_url('/'), 'products' => $items))));`,
+      `}`,
+      `add_action('woocommerce_update_product', 'mindchat_sync_wc_products_${botId.replace(/[^a-z0-9]/gi, '_')}');`,
+      `add_action('woocommerce_product_set_stock', 'mindchat_sync_wc_products_${botId.replace(/[^a-z0-9]/gi, '_')}');`
+    ].join('\n');
+  },
+
+  // 5. Platform Integration Guide Renderer
   renderIntegrationGuide(bot) {
     const container = document.getElementById('detail-integration-content');
     if (!container) return;
@@ -1000,17 +1222,10 @@ const app = {
 
           <!-- Code Snippet -->
           <div class="code-header-bar">
-            <span>Shopify theme.liquid snippet</span>
+            <span>Shopify theme.liquid (Widget + Auto Product &amp; Inventory Size Sync)</span>
             <button class="btn-copy-mini" onclick="app.copyCode('detail-shopify-code')">Copy Snippet</button>
           </div>
-          <div class="code-box" id="detail-shopify-code" style="margin-top:0;">&lt;!-- RuleMind Bot Integration for ${this.escapeHtml(bot.name)} --&gt;
-&lt;script src="${serverUrl}/widget.js"
-  data-server="${serverUrl}"
-  data-bot-id="${bot.id}"
-  data-source="Shopify Storefront"
-  data-customer-email="{{ customer.email }}"
-  data-customer-name="{{ customer.name }}"
-  async&gt;&lt;/script&gt;</div>
+          <div class="code-box" id="detail-shopify-code" style="margin-top:0;">${this.escapeHtml(this.buildShopifyIntegrationCode(serverUrl, bot.id, bot.name))}</div>
 
           <!-- Step 5 & 6 -->
           <div style="margin-top:1.25rem;">
@@ -1109,18 +1324,10 @@ const app = {
                 <div class="step-content">Open your theme's <code>functions.php</code> file and paste the snippet below:</div>
               </div>
               <div class="code-header-bar">
-                <span>functions.php snippet</span>
+                <span>functions.php (Widget + Auto Product &amp; Inventory Size Sync)</span>
                 <button class="btn-copy-mini" onclick="app.copyCode('detail-wp-code')">Copy PHP Snippet</button>
               </div>
-              <div class="code-box" id="detail-wp-code" style="margin-top:0;">// MindChat Bot Integration for ${this.escapeHtml(bot.name)}
-add_action('wp_footer', function() {
-  ?&gt;
-  &lt;script src="${serverUrl}/widget.js" 
-          data-server="${serverUrl}" 
-          data-bot-id="${bot.id}"
-          data-source="WordPress / WooCommerce" async&gt;&lt;/script&gt;
-  &lt;?php
-});</div>
+              <div class="code-box" id="detail-wp-code" style="margin-top:0;">${this.escapeHtml(this.buildWordPressIntegrationCode(serverUrl, bot.id, bot.name))}</div>
             </div>
           </details>
 
@@ -1216,7 +1423,17 @@ add_action('wp_footer', function() {
   data-server="${serverUrl}" 
   data-bot-id="${bot.id}" 
   data-theme="black" 
-  async&gt;&lt;/script&gt;</div>
+  async&gt;&lt;/script&gt;
+&lt;script&gt;
+  // Sync your Custom Website products &amp; inventory sizes after authorizing website access
+  fetch('${(bot.website_access && bot.website_access.products_endpoint) || '/api/products'}')
+    .then(r =&gt; r.json())
+    .then(d =&gt; fetch('${serverUrl}/api/bots/${bot.id}/sync-products', {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
+      body: JSON.stringify({ website_url: location.origin, products: d.products || d || [] })
+    })).catch(() =&gt; {});
+&lt;/script&gt;</div>
 
           <div style="margin:2rem 0 0.75rem;">
             <div style="font-weight:700; font-size:0.92rem; color:var(--text-primary); margin-bottom:0.75rem; display:inline-flex; align-items:center; gap:7px;">
@@ -1807,6 +2024,12 @@ add_action('wp_footer', function() {
       botName: 'Apex Minimalist Assistant',
       botPurpose: 'Order Tracking, Stock Check & Customer Service',
       platform: 'Shopify',
+      hasWebsite: true,
+      websiteUrl: '',
+      customProductsEndpoint: '',
+      customAccessKey: '',
+      websiteAccessVerified: false,
+      scannedProducts: [],
       customQA: [],
       fallbackMessage: "I'm sorry, I don't have an exact answer for that yet. Would you like me to look up an order in our store database or connect you to our support specialist?",
       dbConfig: {}
@@ -1815,10 +2038,28 @@ add_action('wp_footer', function() {
     const nameInput = document.getElementById('wizard-bot-name');
     const purposeInput = document.getElementById('wizard-bot-purpose');
     const fallbackInput = document.getElementById('wizard-bot-fallback');
+    const urlInput = document.getElementById('wizard-store-url');
+    const scanBox = document.getElementById('wizard-scan-result');
+    const customUrlInput = document.getElementById('wizard-custom-access-url');
+    const customEpInput = document.getElementById('wizard-custom-products-endpoint');
+    const customKeyInput = document.getElementById('wizard-custom-access-key');
+    const customStatus = document.getElementById('wizard-custom-access-status');
 
     if (nameInput) nameInput.value = this.wizardData.botName;
     if (purposeInput) purposeInput.value = this.wizardData.botPurpose;
     if (fallbackInput) fallbackInput.value = this.wizardData.fallbackMessage;
+    if (urlInput) urlInput.value = '';
+    if (scanBox) { scanBox.style.display = 'none'; scanBox.innerHTML = ''; }
+    if (customUrlInput) customUrlInput.value = '';
+    if (customEpInput) customEpInput.value = '';
+    if (customKeyInput) customKeyInput.value = '';
+    if (customStatus) {
+      customStatus.textContent = 'Access Not Verified Yet';
+      customStatus.style.color = '#b45309';
+      customStatus.style.background = '#fffbeb';
+      customStatus.style.borderColor = '#fde68a';
+    }
+    this.toggleWizardWebsite(true);
 
     // Initialize 2 default custom Q&A rows
     const qaContainer = document.getElementById('wizard-qa-container');
@@ -1830,6 +2071,138 @@ add_action('wp_footer', function() {
 
     this.setStarSpeech("Hi there! ✨ I'm your RuleMind Architect. Let's create your new database-powered bot together! First, what is your bot's name?");
     this.showWizardStep(1);
+  },
+
+  toggleWizardWebsite(hasSite) {
+    this.wizardData.hasWebsite = Boolean(hasSite);
+    const box = document.getElementById('wizard-website-connect-box');
+    const yesBtn = document.getElementById('wizard-site-yes-btn');
+    const noBtn = document.getElementById('wizard-site-no-btn');
+    if (box) box.style.display = hasSite ? 'block' : 'none';
+    if (yesBtn) yesBtn.classList.toggle('active', Boolean(hasSite));
+    if (noBtn) noBtn.classList.toggle('active', !hasSite);
+    if (!hasSite) {
+      this.wizardData.websiteUrl = '';
+      this.wizardData.scannedProducts = [];
+    }
+  },
+
+  async scanWizardWebsiteProducts() {
+    const urlInput = document.getElementById('wizard-store-url');
+    const resultBox = document.getElementById('wizard-scan-result');
+    const rawUrl = (urlInput && urlInput.value.trim()) || '';
+    if (!rawUrl) {
+      alert('Please enter your website URL (e.g. https://yourstore.com).');
+      return;
+    }
+
+    if (resultBox) {
+      resultBox.style.display = 'block';
+      resultBox.innerHTML = 'Scanning website for products, details &amp; inventory sizes...';
+    }
+
+    try {
+      const res = await fetch('/api/bots/scan-website', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          url: rawUrl,
+          platform: this.wizardData.platform || 'Shopify',
+          access_granted: true
+        })
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        if (resultBox) resultBox.innerHTML = `<span style="color:#e11d48; font-weight:600;">${this.escapeHtml(data.error || 'Scan failed.')}</span>`;
+        return;
+      }
+
+      this.wizardData.websiteUrl = data.website_url || rawUrl;
+      this.wizardData.scannedProducts = data.products || [];
+      if ((data.products || []).length > 0) {
+        this.wizardData.websiteAccessVerified = true;
+      }
+
+      if (resultBox) {
+        const preview = (data.products || []).slice(0, 3)
+          .map(p => `<div style="margin-top:4px; color:var(--text-secondary);">&bull; <strong>${this.escapeHtml(p.title)}</strong> &mdash; $${Number(p.price || 0).toFixed(2)} &bull; Inventory: <strong>${p.inventory_size ?? p.stock_qty ?? 0}</strong></div>`)
+          .join('');
+        resultBox.innerHTML = `
+          <div style="font-weight:700; color:#059669;">${this.escapeHtml(data.message)}</div>
+          ${preview}
+        `;
+      }
+    } catch (e) {
+      if (resultBox) resultBox.innerHTML = '<span style="color:#e11d48;">Network error scanning website.</span>';
+    }
+  },
+
+  async verifyCustomWebsiteAccess() {
+    const urlEl = document.getElementById('wizard-custom-access-url');
+    const epEl = document.getElementById('wizard-custom-products-endpoint');
+    const keyEl = document.getElementById('wizard-custom-access-key');
+    const statusEl = document.getElementById('wizard-custom-access-status');
+
+    const siteUrl = (urlEl && urlEl.value.trim()) || this.wizardData.websiteUrl || '';
+    const epUrl = (epEl && epEl.value.trim()) || '';
+    const accessKey = (keyEl && keyEl.value.trim()) || '';
+
+    if (!siteUrl && !epUrl) {
+      alert('Please enter your Custom Website URL first so MindChat can request access.');
+      return;
+    }
+    if (!accessKey && !epUrl) {
+      alert('Please enter your Custom Website Products API Endpoint or Website Access Key first.');
+      return;
+    }
+
+    if (statusEl) {
+      statusEl.textContent = 'Verifying Website Access...';
+    }
+
+    try {
+      const res = await fetch('/api/bots/scan-website', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          url: siteUrl || epUrl,
+          platform: 'Custom Web & API',
+          products_endpoint: epUrl,
+          access_token: accessKey,
+          access_granted: true
+        })
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        if (statusEl) {
+          statusEl.textContent = 'Access Verification Failed';
+          statusEl.style.color = '#e11d48';
+          statusEl.style.background = '#fff1f2';
+          statusEl.style.borderColor = '#fecdd3';
+        }
+        alert(data.error || 'Could not verify custom website access.');
+        return;
+      }
+
+      this.wizardData.websiteUrl = data.website_url || siteUrl;
+      this.wizardData.customProductsEndpoint = epUrl || ((data.website_url || siteUrl).replace(/\/$/, '') + '/api/products');
+      this.wizardData.customAccessKey = accessKey;
+      this.wizardData.websiteAccessVerified = true;
+      if (Array.isArray(data.products) && data.products.length > 0) {
+        this.wizardData.scannedProducts = data.products;
+      }
+
+      if (statusEl) {
+        const count = (this.wizardData.scannedProducts || []).length;
+        statusEl.textContent = count > 0 ? `Access Granted • ${count} Products Imported` : 'Website Access Verified';
+        statusEl.style.color = '#059669';
+        statusEl.style.background = '#ecfdf5';
+        statusEl.style.borderColor = '#a7f3d0';
+      }
+      this.updateWizardPlatformView();
+    } catch (e) {
+      if (statusEl) statusEl.textContent = 'Connection Error';
+    }
   },
 
   closeStarWizard() {
@@ -1938,29 +2311,36 @@ add_action('wp_footer', function() {
     if (pCustom) pCustom.style.display = isCustom ? 'block' : 'none';
 
     const origin = window.location.origin;
+    const previewBotId = (this.wizardData && this.wizardData.botName ? 'bot-' + this.wizardData.botName.toLowerCase().replace(/[^a-z0-9]/g, '').substring(0, 8) : 'bot-default');
+    const previewBotName = (this.wizardData && this.wizardData.botName) || 'Store Support Bot';
+
+    const customAccessUrlEl = document.getElementById('wizard-custom-access-url');
+    if (customAccessUrlEl && !customAccessUrlEl.value && this.wizardData.websiteUrl) {
+      customAccessUrlEl.value = this.wizardData.websiteUrl;
+    }
 
     const shopifyCode = document.getElementById('wizard-code-shopify');
     if (shopifyCode) {
-      shopifyCode.textContent = `<!-- RuleMind Bot Integration for Shopify -->\n<script src="${origin}/widget.js"\n  data-server="${origin}"\n  data-source="Shopify Storefront"\n  data-customer-email="{{ customer.email }}"\n  data-customer-name="{{ customer.name }}"\n  async></script>`;
+      shopifyCode.textContent = this.buildShopifyIntegrationCode(origin, previewBotId, previewBotName);
     }
 
     const wpCode = document.getElementById('wizard-code-wp');
     if (wpCode) {
-      wpCode.textContent = `// RuleMind Bot Integration for WordPress / WooCommerce\nadd_action('wp_footer', function() {\n  ?>\n  <script src="${origin}/widget.js" \n          data-server="${origin}" \n          data-source="WordPress / WooCommerce" \n          async></script>\n  <?php\n});`;
+      wpCode.textContent = this.buildWordPressIntegrationCode(origin, previewBotId, previewBotName);
     }
 
     const customCode = document.getElementById('wizard-code-custom');
     if (customCode) {
-      customCode.textContent = `<script src="${origin}/widget.js" \n        data-server="${origin}" \n        data-theme="black" \n        async></script>`;
+      const feedEp = (document.getElementById('wizard-custom-products-endpoint')?.value) || this.wizardData.customProductsEndpoint || '/api/products';
+      customCode.textContent = `<script src="${origin}/widget.js"\n  data-server="${origin}"\n  data-bot-id="${previewBotId}"\n  data-theme="black"\n  async></script>\n<script>\n  fetch('${feedEp}').then(r=>r.json()).then(d=>fetch('${origin}/api/bots/${previewBotId}/sync-products',{method:'POST',headers:{'Content-Type':'text/plain;charset=UTF-8'},body:JSON.stringify({website_url:location.origin,products:d.products||d||[]})})).catch(()=>{});\n</script>`;
     }
 
     const apiCode = document.getElementById('wizard-api-code');
     const apiFile = document.getElementById('wizard-api-filename');
     if (apiCode) {
-      const previewBotId = (this.wizardData && this.wizardData.botName ? 'bot-' + this.wizardData.botName.toLowerCase().replace(/[^a-z0-9]/g, '').substring(0, 8) : 'bot-default');
       if (apiFile) apiFile.textContent = 'Full Chat UI + Bot API (HTML/CSS/JS)';
-      apiCode.textContent = this.generateBotUiBundle({ id: previewBotId, name: (this.wizardData && this.wizardData.botName) || 'Store Support Bot' }, 'html', {
-        title: (this.wizardData && this.wizardData.botName) || 'Store Support Bot'
+      apiCode.textContent = this.generateBotUiBundle({ id: previewBotId, name: previewBotName }, 'html', {
+        title: previewBotName
       });
     }
 
@@ -2002,6 +2382,10 @@ add_action('wp_footer', function() {
     } else if (stepNum === 3) {
       const purposeInput = document.getElementById('wizard-bot-purpose');
       this.wizardData.botPurpose = (purposeInput && purposeInput.value.trim()) || 'Order Tracking, Stock Check & Customer Service';
+      if (this.wizardData.hasWebsite) {
+        const urlInput = document.getElementById('wizard-store-url');
+        this.wizardData.websiteUrl = (urlInput && urlInput.value.trim()) || this.wizardData.websiteUrl || '';
+      }
       this.setStarSpeech(`Let's add any extra questions & answers for your store, and decide what to display when a question isn't known yet! 💬`);
     } else if (stepNum === 4) {
       // Gather Q&As and Fallback
@@ -2050,13 +2434,36 @@ add_action('wp_footer', function() {
 
     this.setStarSpeech(`Woohoo! 🚀 Creating "${this.wizardData.botName}" with deterministic database connectivity...`);
 
-    // Extract DB config if custom website
+    // Extract Website Access + DB config if custom website
     let dbConfig = null;
+    let websiteAccess = null;
+    const storeUrlInput = document.getElementById('wizard-store-url')?.value.trim() || '';
+    const customUrlVal = document.getElementById('wizard-custom-access-url')?.value.trim() || '';
+    const customEpVal = document.getElementById('wizard-custom-products-endpoint')?.value.trim() || '';
+    const customKeyVal = document.getElementById('wizard-custom-access-key')?.value.trim() || '';
+    const finalWebsiteUrl = this.wizardData.websiteUrl || customUrlVal || (this.wizardData.hasWebsite ? storeUrlInput : '');
+
     if (this.wizardData.platform === 'Custom Web & API') {
+      if (finalWebsiteUrl && !this.wizardData.websiteAccessVerified && !customEpVal && !customKeyVal) {
+        alert('Please verify & grant Custom Website Access in Step 1 first so your bot can read product details from your custom website.');
+        return;
+      }
       const dbType = document.getElementById('wizard-db-type')?.value || 'PostgreSQL';
       const dbEndpoint = document.getElementById('wizard-db-endpoint')?.value || 'https://mind-chat-323j.vercel.app/api/database';
       const dbKey = document.getElementById('wizard-db-key')?.value || 'rm_live_key';
       dbConfig = { db_type: dbType, endpoint: dbEndpoint, api_key: dbKey, status: 'verified' };
+      websiteAccess = {
+        authorized: Boolean(this.wizardData.websiteAccessVerified || customEpVal || customKeyVal),
+        store_url: finalWebsiteUrl,
+        products_endpoint: customEpVal || this.wizardData.customProductsEndpoint || '',
+        verified_at: this.wizardData.websiteAccessVerified ? new Date().toISOString() : null
+      };
+    } else if (finalWebsiteUrl) {
+      websiteAccess = {
+        authorized: true,
+        store_url: finalWebsiteUrl,
+        verified_at: new Date().toISOString()
+      };
     }
 
     try {
@@ -2072,6 +2479,9 @@ add_action('wp_footer', function() {
           name: this.wizardData.botName || 'Apex Minimalist Assistant',
           store_type: this.wizardData.platform || 'Shopify',
           purpose: this.wizardData.botPurpose || 'Order Tracking, Stock Check & Customer Service',
+          website_url: finalWebsiteUrl,
+          website_access: websiteAccess,
+          products: this.wizardData.scannedProducts || [],
           custom_qa: this.wizardData.customQA || [],
           fallback_message: this.wizardData.fallbackMessage,
           db_config: dbConfig,

@@ -556,6 +556,29 @@ function getStorageInfo() {
   };
 }
 
+function normalizeProductRecord(p = {}) {
+  const stockQty = Number.isFinite(Number(p.inventory_size))
+    ? Number(p.inventory_size)
+    : (Number.isFinite(Number(p.stock_qty)) ? Number(p.stock_qty) : 0);
+  const cleanPrice = parseFloat(String(p.price ?? 0).replace(/[^0-9.]/g, '')) || 0;
+  const variants = Array.isArray(p.variants) ? p.variants.filter(Boolean) : [];
+  const totalVariantInv = variants.reduce((sum, v) => sum + (Number.isFinite(Number(v.inventory_size ?? v.stock_qty ?? v.inventory_quantity)) ? Number(v.inventory_size ?? v.stock_qty ?? v.inventory_quantity) : 0), 0);
+  const effectiveStock = stockQty > 0 ? stockQty : (totalVariantInv > 0 ? totalVariantInv : (p.in_stock === false ? 0 : stockQty));
+  return {
+    sku: String(p.sku || `SKU-${Math.abs((p.title || 'item').split('').reduce((a, c) => ((a << 5) - a + c.charCodeAt(0)) | 0, 0)).toString(36).toUpperCase().slice(0, 6)}`).trim(),
+    title: String(p.title || 'Store Product').trim(),
+    price: cleanPrice,
+    stock_qty: effectiveStock,
+    inventory_size: effectiveStock,
+    in_stock: p.in_stock !== undefined ? Boolean(p.in_stock && effectiveStock !== 0) : effectiveStock > 0,
+    category: String(p.category || 'Store Catalog').trim(),
+    description: String(p.description || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 500),
+    variants,
+    url: String(p.url || '').trim(),
+    updated_at: p.updated_at || new Date().toISOString()
+  };
+}
+
 function mergeBotsById(baseList = [], incomingList = []) {
   const map = new Map();
   const addBot = (b) => {
@@ -600,6 +623,18 @@ function mergeBotsById(baseList = [], incomingList = []) {
       restockMap.set(k, ex ? { ...r, count: Math.max(ex.count || 1, r.count || 1) } : { ...r });
     });
     merged.restock_requests = Array.from(restockMap.values());
+
+    const prodMap = new Map();
+    [...(prev.products || []), ...(b.products || [])].forEach(p => {
+      if (!p || (!p.title && !p.sku)) return;
+      const np = normalizeProductRecord(p);
+      const k = (np.sku || np.title).toLowerCase();
+      prodMap.set(k, np);
+    });
+    if (prodMap.size > 0) merged.products = Array.from(prodMap.values());
+    merged.website_url = b.website_url || prev.website_url || '';
+    merged.website_access = b.website_access || prev.website_access || null;
+    merged.catalog_synced_at = b.catalog_synced_at || prev.catalog_synced_at || null;
 
     map.set(b.id, merged);
   };
@@ -841,32 +876,77 @@ const db = {
     return order;
   },
 
-  getProducts: () => loadDB().products || [],
+  getProducts: (botId = null) => {
+    const data = loadDB();
+    if (botId) {
+      const bot = (data.bots || []).find(b => b.id === botId);
+      if (bot && Array.isArray(bot.products) && bot.products.length > 0) {
+        return bot.products;
+      }
+    }
+    return data.products || [];
+  },
 
-  findProduct: (query) => {
+  findProduct: (query, botId = null) => {
     if (!query) return null;
     const data = loadDB();
     const q = query.toLowerCase().trim();
-    
+    const bot = botId ? (data.bots || []).find(b => b.id === botId) : null;
+    const pool = (bot && Array.isArray(bot.products) && bot.products.length > 0)
+      ? [...bot.products, ...(data.products || [])]
+      : (data.products || []);
+
     // 1. Direct or substring match
-    const direct = data.products.find(p => 
-      p.sku.toLowerCase() === q ||
-      p.title.toLowerCase().includes(q) ||
-      p.category.toLowerCase().includes(q) ||
-      q.includes(p.title.toLowerCase())
+    const direct = pool.find(p =>
+      (p.sku && p.sku.toLowerCase() === q) ||
+      (p.title && (p.title.toLowerCase().includes(q) || q.includes(p.title.toLowerCase()))) ||
+      (p.category && p.category.toLowerCase().includes(q))
     );
     if (direct) return direct;
 
-    // 2. Token / keyword match
-    const tokens = q.split(/[\s,?]+/).filter(w => w.length > 2 && !['stock', 'have', 'item', 'product', 'with', 'your'].includes(w));
+    // 2. Token / keyword match across title, sku, description & variant names
+    const tokens = q.split(/[\s,?.'"]+/).filter(w => w.length > 2 && !['stock', 'have', 'item', 'product', 'products', 'with', 'your', 'size', 'sizes', 'inventory', 'price', 'details', 'detail', 'tell', 'about', 'what', 'much'].includes(w));
     if (tokens.length > 0) {
-      return data.products.find(p => {
-        const titleLower = p.title.toLowerCase();
-        const skuLower = p.sku.toLowerCase();
-        return tokens.some(t => skuLower === t || titleLower.includes(t));
+      return pool.find(p => {
+        const hay = [
+          p.title || '',
+          p.sku || '',
+          p.description || '',
+          p.category || '',
+          Array.isArray(p.variants) ? p.variants.map(v => `${v.title || ''} ${v.sku || ''}`).join(' ') : ''
+        ].join(' ').toLowerCase();
+        return tokens.some(t => hay.includes(t));
       }) || null;
     }
     return null;
+  },
+
+  upsertBotProducts: (botId, products = [], meta = {}) => {
+    if (!botId) return null;
+    const bot = db.getBotById(botId);
+    if (!bot) return null;
+    const data = loadDB();
+    const target = (data.bots || []).find(b => b.id === botId);
+    if (!target) return null;
+    if (!Array.isArray(target.products)) target.products = [];
+
+    const map = new Map();
+    target.products.forEach(p => {
+      if (p && (p.sku || p.title)) map.set((p.sku || p.title).toLowerCase(), normalizeProductRecord(p));
+    });
+    (Array.isArray(products) ? products : []).forEach(p => {
+      if (p && (p.sku || p.title)) {
+        const np = normalizeProductRecord(p);
+        map.set((np.sku || np.title).toLowerCase(), np);
+      }
+    });
+
+    target.products = Array.from(map.values());
+    if (meta.website_url) target.website_url = meta.website_url;
+    if (meta.website_access) target.website_access = { ...(target.website_access || {}), ...meta.website_access };
+    target.catalog_synced_at = new Date().toISOString();
+    saveDB(data);
+    return target;
   },
 
   getPromotions: () => loadDB().promotions || [],
@@ -1139,6 +1219,7 @@ const db = {
   flushRemoteIfDirty,
   getStorageInfo,
   normalizeEmail,
+  normalizeProductRecord,
 
   resetDefaults: () => {
     saveDB(INITIAL_DATA);

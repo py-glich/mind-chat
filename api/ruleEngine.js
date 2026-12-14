@@ -83,6 +83,37 @@ class RuleEngine {
       }
     }
 
+    // Check Bot Synced Product Catalog (website-scanned, Shopify Liquid, or WooCommerce catalog)
+    const botProducts = (bot && Array.isArray(bot.products) && bot.products.length > 0) ? bot.products : [];
+    if (botProducts.length > 0) {
+      const asksCatalogOverview = /\b(what products|all products|product list|catalog|browse products|what do you sell|items available|show products)\b/i.test(lowerText);
+      if (asksCatalogOverview) {
+        const previewLines = botProducts.slice(0, 8).map(p => {
+          const qty = p.inventory_size ?? p.stock_qty ?? 0;
+          const varInfo = Array.isArray(p.variants) && p.variants.length > 0
+            ? ` (${p.variants.slice(0, 4).map(v => `${v.title}${v.inventory_size !== undefined ? `: ${v.inventory_size}` : ''}`).join(', ')})`
+            : '';
+          return `• **${p.title}** — $${Number(p.price || 0).toFixed(2)} • Inventory: **${qty}** units${varInfo} (\`${p.sku}\`)`;
+        }).join('\n');
+        return {
+          reply: `🛍️ **Store Product Catalog (${botProducts.length} products synced${bot.website_url ? ' from `' + bot.website_url + '`' : ''}):**\n\n${previewLines}`,
+          matchedRule: { id: 'rule-synced-catalog', name: 'Synced Storefront Catalog', action_type: 'CHECK_PRODUCT' },
+          dbActionExecuted: true,
+          dbQuery: `SELECT title, price, inventory_size, variants FROM bot_products WHERE bot_id = '${bot.id}'`,
+          quickReplies: botProducts.slice(0, 3).map(p => `Details: ${p.title}`),
+          contextUpdates: { awaiting: null }
+        };
+      }
+
+      const matchedSynced = db.findProduct(rawText, bot.id);
+      if (matchedSynced && botProducts.some(bp => bp.sku === matchedSynced.sku || bp.title === matchedSynced.title)) {
+        const isOrderQuery = /\b(order|tracking|track package)\b/i.test(lowerText) && /\d{4,8}/.test(rawText);
+        if (!isOrderQuery) {
+          return this.formatProductReply(matchedSynced, { id: 'rule-product-stock', name: 'Product Catalog & Inventory Size', action_type: 'CHECK_PRODUCT' }, rawText, context);
+        }
+      }
+    }
+
     // 1. Evaluate rules by priority
     for (const rule of rules) {
       let isMatch = false;
@@ -176,7 +207,7 @@ class RuleEngine {
       case 'CHECK_PRODUCT': {
         // Extract product name
         let productQuery = rawText;
-        const stopWords = ['stock', 'price', 'check', 'do you have', 'is', 'available', 'for', 'the', 'cost', 'inventory'];
+        const stopWords = ['stock', 'price', 'check', 'do you have', 'is', 'available', 'for', 'the', 'cost', 'inventory', 'size', 'sizes', 'details', 'detail', 'about'];
         let cleanQuery = lowerText;
         stopWords.forEach(w => {
           cleanQuery = cleanQuery.replace(new RegExp(`\\b${w}\\b`, 'gi'), '');
@@ -184,41 +215,9 @@ class RuleEngine {
         cleanQuery = cleanQuery.trim();
         if (cleanQuery.length > 2) productQuery = cleanQuery;
 
-        const product = db.findProduct(productQuery);
+        const product = db.findProduct(productQuery, context.botId || null);
         if (product) {
-          const isOutOfStock = !product.in_stock || product.stock_qty <= 0;
-          const stockStatus = !isOutOfStock ? '🟢 In Stock (Ready to Ship)' : '🔴 Temporarily Out of Stock';
-          let formatted = (rule.response_template || '')
-            .replace(/{{title}}/g, product.title)
-            .replace(/{{price}}/g, product.price.toFixed(2))
-            .replace(/{{stock_status}}/g, stockStatus)
-            .replace(/{{stock_qty}}/g, product.stock_qty)
-            .replace(/{{sku}}/g, product.sku);
-
-          if (isOutOfStock) {
-            const targetBotId = context.botId || (db.getBots()[0] && db.getBots()[0].id);
-            if (targetBotId) {
-              db.addRestockRequest(targetBotId, {
-                sku: product.sku,
-                product_title: product.title,
-                customer_email: (context.customer && context.customer.email) || 'guest@store.com'
-              });
-            }
-            formatted += '\n\n🔔 *A restock request has been automatically logged for this product in your bot dashboard.*';
-          }
-
-          return {
-            reply: formatted,
-            matchedRule: { id: rule.id, name: rule.name, action_type: rule.action_type },
-            dbActionExecuted: true,
-            dbQuery: `SELECT * FROM products WHERE sku LIKE '%${productQuery}%' OR title LIKE '%${productQuery}%'`,
-            richCard: {
-              type: 'product',
-              data: product
-            },
-            quickReplies: ['Check Another Product', 'Current Discounts', 'Track Order'],
-            contextUpdates: { awaiting: null }
-          };
+          return this.formatProductReply(product, rule, productQuery, context);
         } else {
           let fallback = (rule.fallback_template || "Product not found.")
             .replace(/{{query}}/g, productQuery || rawText);
@@ -228,7 +227,7 @@ class RuleEngine {
             matchedRule: { id: rule.id, name: rule.name, action_type: rule.action_type },
             dbActionExecuted: true,
             dbQuery: `SELECT * FROM products WHERE query='${productQuery}' (0 results)`,
-            quickReplies: ['Desk Mat', 'Keycaps', 'Light Bar', 'Speak to Agent'],
+            quickReplies: ['What products do you sell?', 'Current Discounts', 'Speak to Agent'],
             contextUpdates: { awaiting: null }
           };
         }
@@ -276,6 +275,47 @@ class RuleEngine {
         };
       }
     }
+  }
+
+  static formatProductReply(product, rule, productQuery = '', context = {}) {
+    const qty = Number.isFinite(Number(product.inventory_size)) ? Number(product.inventory_size) : Number(product.stock_qty || 0);
+    const isOutOfStock = !product.in_stock || qty <= 0;
+    const stockStatus = !isOutOfStock ? 'In Stock (Ready to Ship)' : 'Temporarily Out of Stock';
+    const variantsLine = Array.isArray(product.variants) && product.variants.length > 0
+      ? `\n• **Sizes / Options:** ${product.variants.map(v => `${v.title}${v.inventory_size !== undefined ? ` (${v.inventory_size} in stock)` : ''}`).join(', ')}`
+      : '';
+    const descLine = product.description ? `\n• **Details:** ${product.description}` : '';
+
+    let formatted = `🏷️ **Product Details:**\n\n` +
+      `• **Product:** ${product.title}\n` +
+      `• **Price:** $${Number(product.price || 0).toFixed(2)}\n` +
+      `• **Availability:** ${stockStatus}\n` +
+      `• **Inventory Size:** ${qty} units available\n` +
+      `• **SKU:** \`${product.sku}\`` +
+      variantsLine +
+      descLine;
+
+    if (isOutOfStock) {
+      const targetBotId = context.botId || (db.getBots()[0] && db.getBots()[0].id);
+      if (targetBotId) {
+        db.addRestockRequest(targetBotId, {
+          sku: product.sku,
+          product_title: product.title,
+          customer_email: (context.customer && context.customer.email) || 'guest@store.com'
+        });
+      }
+      formatted += '\n\n🔔 *A restock request has been logged for this item in your dashboard.*';
+    }
+
+    return {
+      reply: formatted,
+      matchedRule: { id: rule.id, name: rule.name, action_type: rule.action_type },
+      dbActionExecuted: true,
+      dbQuery: `SELECT * FROM products WHERE sku = '${product.sku}' OR title LIKE '%${productQuery || product.title}%'`,
+      richCard: { type: 'product', data: product },
+      quickReplies: ['What products do you sell?', 'Current Discounts', 'Track Order'],
+      contextUpdates: { awaiting: null }
+    };
   }
 
   static executeOrderLookup(rule, queryValue, rawText) {

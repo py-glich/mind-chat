@@ -310,8 +310,278 @@ app.get('/api/bots/:id', (req, res) => {
   res.json({ success: true, bot });
 });
 
+// -------------------------------------------------------------
+// WEBSITE PRODUCT CATALOG SCANNER & SYNC HELPERS
+// -------------------------------------------------------------
+function validateExternalStoreUrl(rawUrl) {
+  let clean = String(rawUrl || '').trim();
+  if (!clean) return null;
+  if (!/^https?:\/\//i.test(clean)) clean = 'https://' + clean;
+  try {
+    const parsed = new URL(clean);
+    if (!['http:', 'https:'].includes(parsed.protocol)) return null;
+    const host = parsed.hostname.toLowerCase();
+    if (
+      host === 'localhost' || host === '127.0.0.1' || host === '::1' ||
+      host.startsWith('10.') || host.startsWith('192.168.') || host.startsWith('169.254.') ||
+      /^172\.(1[6-9]|2\d|3[01])\./.test(host)
+    ) {
+      return null;
+    }
+    return parsed;
+  } catch (e) {
+    return null;
+  }
+}
+
+async function fetchWithTimeout(url, opts = {}, timeoutMs = 7000) {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+  try {
+    return await fetch(url, { ...opts, signal: ctrl.signal, redirect: 'follow' });
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+function extractProductsFromJsonLdOrHtml(html, baseUrl) {
+  const found = [];
+  const ldRegex = /<script[^>]*type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi;
+  let match;
+  while ((match = ldRegex.exec(html)) !== null) {
+    try {
+      const parsed = JSON.parse(match[1].trim());
+      const items = Array.isArray(parsed) ? parsed : (Array.isArray(parsed['@graph']) ? parsed['@graph'] : [parsed]);
+      items.forEach(item => {
+        if (!item || typeof item !== 'object') return;
+        const typeVal = Array.isArray(item['@type']) ? item['@type'].join(',') : String(item['@type'] || '');
+        if (/Product/i.test(typeVal) && item.name) {
+          const offers = Array.isArray(item.offers) ? item.offers[0] : (item.offers || {});
+          const avail = String(offers.availability || '');
+          const invSize = Number.isFinite(Number(offers.inventoryLevel?.value)) ? Number(offers.inventoryLevel.value) : (/OutOfStock/i.test(avail) ? 0 : 25);
+          found.push(db.normalizeProductRecord({
+            sku: item.sku || item.productID || '',
+            title: item.name,
+            price: offers.price || offers.lowPrice || 0,
+            stock_qty: invSize,
+            inventory_size: invSize,
+            in_stock: !/OutOfStock/i.test(avail),
+            category: item.category || 'Store Product',
+            description: item.description || '',
+            url: item.url || baseUrl
+          }));
+        }
+      });
+    } catch (e) {}
+  }
+  return found;
+}
+
+function mapShopifyProductJson(p, origin) {
+  const variants = Array.isArray(p.variants) ? p.variants.map(v => ({
+    title: v.title || 'Default',
+    sku: v.sku || '',
+    price: parseFloat(v.price || 0) || 0,
+    inventory_size: Number.isFinite(Number(v.inventory_quantity)) ? Number(v.inventory_quantity) : (v.available === false ? 0 : 15),
+    in_stock: v.available !== false
+  })) : [];
+  const firstVar = variants[0] || {};
+  const totalQty = variants.reduce((acc, v) => acc + (Number(v.inventory_size) || 0), 0);
+  return db.normalizeProductRecord({
+    sku: firstVar.sku || p.handle || `SHP-${p.id}`,
+    title: p.title,
+    price: firstVar.price || 0,
+    stock_qty: totalQty || (variants.some(v => v.in_stock) ? 15 : 0),
+    inventory_size: totalQty || (variants.some(v => v.in_stock) ? 15 : 0),
+    in_stock: variants.some(v => v.in_stock),
+    category: p.product_type || p.vendor || 'Shopify Catalog',
+    description: p.body_html || '',
+    variants,
+    url: `${origin}/products/${p.handle || ''}`
+  });
+}
+
+function mapWooProductJson(p, origin) {
+  const priceRaw = p.prices && p.prices.price ? (Number(p.prices.price) / Math.pow(10, p.prices.currency_minor_unit || 2)) : (p.price || p.regular_price || 0);
+  const stockQty = Number.isFinite(Number(p.stock_quantity))
+    ? Number(p.stock_quantity)
+    : (p.is_in_stock === false || p.stock_status === 'outofstock' ? 0 : 20);
+  const variants = Array.isArray(p.variations) ? p.variations.map(v => ({
+    title: Array.isArray(v.attributes) ? v.attributes.map(a => a.value).join(' / ') : (v.name || 'Option'),
+    sku: v.sku || '',
+    inventory_size: Number.isFinite(Number(v.stock_quantity)) ? Number(v.stock_quantity) : stockQty
+  })) : [];
+  return db.normalizeProductRecord({
+    sku: p.sku || `WC-${p.id}`,
+    title: (p.name || (p.title && p.title.rendered) || 'WooCommerce Product'),
+    price: priceRaw,
+    stock_qty: stockQty,
+    inventory_size: stockQty,
+    in_stock: p.is_in_stock !== false && p.stock_status !== 'outofstock' && stockQty > 0,
+    category: Array.isArray(p.categories) && p.categories[0] ? p.categories[0].name : 'WooCommerce Catalog',
+    description: p.short_description || p.description || (p.excerpt && p.excerpt.rendered) || '',
+    variants,
+    url: p.permalink || p.link || origin
+  });
+}
+
+app.post('/api/bots/scan-website', async (req, res) => {
+  const { url, platform, access_token, products_endpoint, access_granted } = req.body || {};
+  const isCustom = String(platform || '').toLowerCase().includes('custom');
+
+  if (isCustom && !access_granted && !access_token && !products_endpoint) {
+    return res.status(403).json({
+      success: false,
+      access_required: true,
+      error: 'For custom-made websites, please grant website access first (provide your Website URL + Products API / Access Key) so the bot can read your product catalog and inventory sizes.'
+    });
+  }
+
+  const parsed = validateExternalStoreUrl(url || products_endpoint);
+  if (!parsed) {
+    return res.status(400).json({
+      success: false,
+      error: 'Please enter a valid public website URL starting with https:// or http://'
+    });
+  }
+
+  const origin = parsed.origin;
+  const headers = { 'User-Agent': 'MindChatCatalogScanner/1.0', Accept: 'application/json, text/html' };
+  if (access_token) {
+    headers['Authorization'] = access_token.startsWith('Bearer ') ? access_token : `Bearer ${access_token}`;
+    headers['X-API-Key'] = access_token;
+  }
+
+  let products = [];
+  let method = 'html-schema';
+
+  try {
+    // 1. Shopify Storefront (/products.json)
+    if (String(platform || '').toLowerCase().includes('shopify') || !isCustom) {
+      try {
+        const sRes = await fetchWithTimeout(`${origin}/products.json?limit=250`, { headers });
+        if (sRes.ok) {
+          const sJson = await sRes.json();
+          if (sJson && Array.isArray(sJson.products) && sJson.products.length > 0) {
+            products = sJson.products.map(p => mapShopifyProductJson(p, origin));
+            method = 'shopify-products-json';
+          }
+        }
+      } catch (e) {}
+    }
+
+    // 2. WordPress / WooCommerce REST endpoints
+    if (products.length === 0 && (String(platform || '').toLowerCase().includes('wordpress') || !isCustom)) {
+      for (const ep of [`${origin}/wp-json/wc/store/v1/products?per_page=100`, `${origin}/wp-json/wp/v2/product?per_page=100`]) {
+        try {
+          const wRes = await fetchWithTimeout(ep, { headers });
+          if (wRes.ok) {
+            const wJson = await wRes.json();
+            if (Array.isArray(wJson) && wJson.length > 0) {
+              products = wJson.map(p => mapWooProductJson(p, origin));
+              method = 'woocommerce-rest';
+              break;
+            }
+          }
+        } catch (e) {}
+      }
+    }
+
+    // 3. Custom JSON Products API Endpoint
+    if (products.length === 0 && (isCustom || products_endpoint)) {
+      const candidates = [
+        products_endpoint,
+        `${origin}/api/products`,
+        `${origin}/api/database/products`,
+        `${origin}/products.json`
+      ].filter(Boolean);
+      for (const ep of candidates) {
+        const epParsed = validateExternalStoreUrl(ep);
+        if (!epParsed) continue;
+        try {
+          const cRes = await fetchWithTimeout(epParsed.toString(), { headers });
+          if (cRes.ok) {
+            const cJson = await cRes.json();
+            const list = Array.isArray(cJson) ? cJson : (cJson.products || cJson.items || cJson.data || []);
+            if (Array.isArray(list) && list.length > 0) {
+              products = list.map(p => db.normalizeProductRecord({ ...p, url: p.url || origin }));
+              method = 'custom-api-feed';
+              break;
+            }
+          }
+        } catch (e) {}
+      }
+    }
+
+    // 4. HTML Schema.org Product / OpenGraph fallback
+    let pageReachable = products.length > 0;
+    if (products.length === 0) {
+      try {
+        const hRes = await fetchWithTimeout(parsed.toString(), { headers });
+        if (hRes.ok) {
+          pageReachable = true;
+          const html = await hRes.text();
+          products = extractProductsFromJsonLdOrHtml(html, parsed.toString());
+          if (products.length > 0) method = 'html-json-ld';
+        }
+      } catch (e) {}
+    }
+
+    const totalInventory = products.reduce((acc, p) => acc + (Number(p.inventory_size) || 0), 0);
+    return res.json({
+      success: true,
+      access_verified: Boolean(pageReachable || !isCustom || access_token),
+      website_url: origin,
+      method,
+      products,
+      total_products: products.length,
+      total_inventory: totalInventory,
+      message: products.length > 0
+        ? `Imported ${products.length} products (${totalInventory} total inventory units) from ${origin}.`
+        : (pageReachable
+          ? `Connected to ${origin}, but no public JSON product feed was exposed. WordPress/Shopify integration snippets will auto-sync your products and inventory sizes automatically once pasted, or you can connect a custom JSON feed.`
+          : `Could not reach ${origin} from the server. Check the URL or deploy the integration snippet on your site to push products automatically.`)
+    });
+  } catch (err) {
+    return res.status(500).json({ success: false, error: err.message || 'Website scan failed' });
+  }
+});
+
+app.get('/api/bots/:id/products', (req, res) => {
+  const bot = db.getBotById(req.params.id);
+  if (!bot) return res.status(404).json({ success: false, error: 'Bot not found' });
+  res.json({
+    success: true,
+    website_url: bot.website_url || '',
+    website_access: bot.website_access || null,
+    catalog_synced_at: bot.catalog_synced_at || null,
+    products: bot.products || []
+  });
+});
+
+app.post('/api/bots/:id/sync-products', (req, res) => {
+  const { products, store_url, website_url, website_access } = req.body || {};
+  const list = Array.isArray(products) ? products : [];
+  const updated = db.upsertBotProducts(req.params.id, list, {
+    website_url: website_url || store_url || '',
+    website_access: website_access || { authorized: true, synced_via: 'storefront-auto-sync', verified_at: new Date().toISOString() }
+  });
+  if (!updated) return res.status(404).json({ success: false, error: 'Bot not found' });
+  res.json({
+    success: true,
+    botId: updated.id,
+    total_products: (updated.products || []).length,
+    catalog_synced_at: updated.catalog_synced_at,
+    products: updated.products || []
+  });
+});
+
 app.post('/api/bots', (req, res) => {
-  const { name, store_type, store_name, purpose, custom_qa, fallback_message, db_config, active_rules, theme, owner_email, ownerEmail } = req.body;
+  const {
+    name, store_type, store_name, purpose, custom_qa, fallback_message,
+    db_config, active_rules, theme, owner_email, ownerEmail,
+    website_url, website_access, products
+  } = req.body;
   if (!name) {
     return res.status(400).json({ success: false, error: 'Bot name is required' });
   }
@@ -326,12 +596,18 @@ app.post('/api/bots', (req, res) => {
     answer: q.answer
   })) : [];
 
+  const initialProducts = Array.isArray(products) ? products.map(p => db.normalizeProductRecord(p)) : [];
+
   const newBot = {
     id: botId,
     owner_email: normalizedOwner,
     name,
     store_type: normalizedPlatform,
     store_name: store_name || name,
+    website_url: String(website_url || '').trim(),
+    website_access: website_access || null,
+    catalog_synced_at: initialProducts.length > 0 ? new Date().toISOString() : null,
+    products: initialProducts,
     theme: theme || 'black',
     status: 'active',
     purpose: purpose || 'Order Tracking, Stock Check & Customer Service',
@@ -544,9 +820,17 @@ app.post('/api/database/reset', (req, res) => {
 // -------------------------------------------------------------
 app.post('/api/integrations/shopify/webhook', (req, res) => {
   const topic = req.headers['x-shopify-topic'] || 'orders/create';
-  const orderData = req.body;
+  const payloadData = req.body || {};
+  const targetBotId = req.query.botId || req.headers['x-mindchat-bot-id'] || payloadData.botId || 'bot-default';
+
+  if (topic === 'products/create' || topic === 'products/update' || topic === 'inventory_levels/update') {
+    const product = mapShopifyProductJson(payloadData, payloadData.shop_url || '');
+    const updated = db.upsertBotProducts(targetBotId, [product], { website_url: payloadData.shop_url || '' });
+    return res.json({ success: true, synced_product: product, total_products: (updated && updated.products || []).length });
+  }
 
   if (topic === 'orders/create' || topic === 'orders/updated') {
+    const orderData = payloadData;
     const formatted = {
       order_id: String(orderData.id || orderData.order_number || Math.floor(1000 + Math.random() * 9000)),
       customer_name: (orderData.customer && `${orderData.customer.first_name} ${orderData.customer.last_name}`) || orderData.customer_name || 'Shopify Customer',
@@ -570,8 +854,18 @@ app.post('/api/integrations/shopify/webhook', (req, res) => {
 });
 
 app.post('/api/integrations/woocommerce/webhook', (req, res) => {
-  const event = req.headers['x-wc-webhook-topic'] || 'order.created';
-  const orderData = req.body;
+  const event = req.headers['x-wc-webhook-topic'] || (req.body && req.body.event) || 'order.created';
+  const payloadData = (req.body && req.body.data) ? req.body.data : (req.body || {});
+  const targetBotId = req.query.botId || req.headers['x-mindchat-bot-id'] || (req.body && req.body.botId) || 'bot-default';
+
+  if (String(event).startsWith('product.') || event === 'product.synced') {
+    const list = Array.isArray(payloadData) ? payloadData : [payloadData];
+    const normalized = list.map(p => mapWooProductJson(p, payloadData.site_url || ''));
+    const updated = db.upsertBotProducts(targetBotId, normalized, { website_url: payloadData.site_url || '' });
+    return res.json({ success: true, synced_products: normalized.length, total_products: (updated && updated.products || []).length });
+  }
+
+  const orderData = payloadData;
 
   const formatted = {
     order_id: String(orderData.id || Math.floor(1000 + Math.random() * 9000)),
